@@ -31,7 +31,7 @@ const authenticatedUser = (req: Express.Request): AuthenticatedUser => {
   return req.authUser;
 };
 
-const parseShopId = (value: string | undefined): Types.ObjectId =>
+const parseShopId = (value: unknown): Types.ObjectId =>
   new Types.ObjectId(shopIdSchema.parse(value));
 
 const shopResponse = (message: string, shop: ShopResponse): ApiResponse<ShopResponse> => ({

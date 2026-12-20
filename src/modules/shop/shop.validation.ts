@@ -11,6 +11,15 @@ const coordinateSchema = z
   })
   .strict();
 
+const queryLatitudeSchema = z.preprocess(
+  (value) => (value === "" ? undefined : value),
+  z.coerce.number().finite().min(-90).max(90),
+);
+const queryLongitudeSchema = z.preprocess(
+  (value) => (value === "" ? undefined : value),
+  z.coerce.number().finite().min(-180).max(180),
+);
+
 const openingHoursSchema = z
   .object({
     day: z.enum([
@@ -86,8 +95,8 @@ export const assignShopManagerSchema = z
 
 export const nearbyShopsSchema = z
   .object({
-    latitude: z.coerce.number().finite().min(-90).max(90),
-    longitude: z.coerce.number().finite().min(-180).max(180),
+    latitude: queryLatitudeSchema,
+    longitude: queryLongitudeSchema,
     radiusKm: z.coerce
       .number()
       .positive()

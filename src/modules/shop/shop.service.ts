@@ -1,4 +1,4 @@
-import { Types } from "mongoose";
+import { Types, type PipelineStage } from "mongoose";
 import { env } from "../../config/env.js";
 import type { AuthenticatedUser } from "../../interfaces/authenticated-user.interface.js";
 import type { GeoJSONPoint } from "../../interfaces/geo-point.interface.js";
@@ -94,9 +94,23 @@ export const createShop = async (
     throw new AppError("Insufficient permissions", HTTP_STATUS.FORBIDDEN);
   }
 
-  const { managerId: _managerId, ...shopInput } = input;
   const shop = await Shop.create({
-    ...shopInput,
+    name: input.name,
+    ...(input.description !== undefined ? { description: input.description } : {}),
+    address: input.address,
+    ...(input.city !== undefined ? { city: input.city } : {}),
+    ...(input.area !== undefined ? { area: input.area } : {}),
+    locality: input.locality,
+    localityType: input.localityType,
+    location: input.location,
+    openingHours: input.openingHours.map((hours) => ({
+      day: hours.day,
+      isClosed: hours.isClosed,
+      ...(hours.openTime !== undefined ? { openTime: hours.openTime } : {}),
+      ...(hours.closeTime !== undefined ? { closeTime: hours.closeTime } : {}),
+    })),
+    estimatedPreparationMinutes: input.estimatedPreparationMinutes,
+    ...(input.minimumOrder !== undefined ? { minimumOrder: input.minimumOrder } : {}),
     manager: managerId,
     availability: "closed",
   });
@@ -177,7 +191,7 @@ export const assignShopManager = async (
 export const discoverShops = async (
   input: NearbyShopsInput,
 ): Promise<ShopDiscoveryResponse> => {
-  const pipeline: Record<string, unknown>[] = [
+  const pipeline: PipelineStage[] = [
     {
       $geoNear: {
         near: {
