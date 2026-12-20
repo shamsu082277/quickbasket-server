@@ -20,7 +20,7 @@ const userSchema = new Schema<IUser>(
       default: "local",
       required: true,
     },
-    authProviderId: { type: String, trim: true, sparse: true },
+    authProviderId: { type: String, trim: true },
     role: { type: String, enum: ["admin", "manager", "customer"], default: "customer" },
     status: {
       type: String,
@@ -41,5 +41,9 @@ userSchema.pre("validate", function () {
 });
 
 userSchema.index({ email: 1 }, { unique: true });
+userSchema.index(
+  { authProvider: 1, authProviderId: 1 },
+  { unique: true, partialFilterExpression: { authProviderId: { $exists: true } } },
+);
 
 export const User = model<IUser>("User", userSchema);

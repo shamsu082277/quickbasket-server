@@ -1,8 +1,8 @@
 import { Schema, model } from "mongoose";
 import { geoPointSchema } from "../../utils/geo-point.schema.js";
-import type { IShop } from "./shop.interface.js";
+import type { IShop, OpeningHours } from "./shop.interface.js";
 
-const openingHoursSchema = new Schema(
+const openingHoursSchema = new Schema<OpeningHours>(
   {
     day: {
       type: String,
@@ -15,6 +15,12 @@ const openingHoursSchema = new Schema(
   },
   { _id: false },
 );
+
+openingHoursSchema.pre("validate", function () {
+  if (!this.isClosed && (!this.openTime || !this.closeTime)) {
+    this.invalidate("openTime", "Opening and closing times are required on open days");
+  }
+});
 
 const shopSchema = new Schema<IShop>(
   {
@@ -38,7 +44,12 @@ const shopSchema = new Schema<IShop>(
       default: "closed",
       required: true,
     },
-    estimatedPreparationMinutes: { type: Number, min: 0, required: true },
+    estimatedPreparationMinutes: {
+      type: Number,
+      min: 0,
+      required: true,
+      validate: Number.isInteger,
+    },
     minimumOrder: { type: Number, min: 0 },
   },
   { timestamps: true },

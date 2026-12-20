@@ -1,0 +1,44 @@
+import { Schema, model } from "mongoose";
+import type { IPayment } from "./payment.interface.js";
+
+const paymentSchema = new Schema<IPayment>(
+  {
+    order: { type: Schema.Types.ObjectId, ref: "Order", required: true },
+    customer: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    amount: { type: Number, required: true, min: 0 },
+    currency: {
+      type: String,
+      required: true,
+      uppercase: true,
+      minlength: 3,
+      maxlength: 3,
+      match: /^[A-Z]{3}$/,
+    },
+    method: {
+      type: String,
+      enum: ["cash_on_delivery", "card", "mobile_banking", "wallet", "other"],
+      required: true,
+    },
+    status: {
+      type: String,
+      enum: ["pending", "authorized", "succeeded", "failed", "refunded"],
+      default: "pending",
+      required: true,
+    },
+    provider: { type: String, trim: true, maxlength: 100 },
+    providerReference: { type: String, trim: true, maxlength: 200 },
+    paidAt: { type: Date },
+  },
+  { timestamps: true },
+);
+
+paymentSchema.index({ order: 1, createdAt: -1 });
+paymentSchema.index(
+  { provider: 1, providerReference: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { providerReference: { $exists: true } },
+  },
+);
+
+export const Payment = model<IPayment>("Payment", paymentSchema);
