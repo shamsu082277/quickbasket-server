@@ -1,4 +1,5 @@
 import type { RequestHandler } from "express";
+import { HTTP_STATUS } from "../constants/http-status.js";
 import type { ApiResponse } from "../interfaces/api-response.interface.js";
 
 export const notFoundHandler: RequestHandler = (req, res) => {
@@ -6,5 +7,5 @@ export const notFoundHandler: RequestHandler = (req, res) => {
     status: "error",
     message: `Route ${req.method} ${req.originalUrl} not found`,
   };
-  res.status(404).json(response);
+  res.status(HTTP_STATUS.NOT_FOUND).json(response);
 };

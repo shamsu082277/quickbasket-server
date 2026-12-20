@@ -1,5 +1,6 @@
 import type { RequestHandler } from "express";
 import mongoose from "mongoose";
+import { HTTP_STATUS } from "../../constants/http-status.js";
 import type { ApiResponse } from "../../interfaces/api-response.interface.js";
 import type { HealthStatus } from "./health.interface.js";
 
@@ -14,5 +15,7 @@ export const getHealth: RequestHandler = (_req, res) => {
     },
   };
 
-  res.status(databaseConnected ? 200 : 503).json(response);
+  res
+    .status(databaseConnected ? HTTP_STATUS.OK : HTTP_STATUS.SERVICE_UNAVAILABLE)
+    .json(response);
 };

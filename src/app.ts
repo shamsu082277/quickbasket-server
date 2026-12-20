@@ -11,9 +11,9 @@ const app = express();
 const corsOrigin =
   env.CORS_ORIGIN === "*" ? "*" : env.CORS_ORIGIN.split(",").map((origin) => origin.trim());
 
+app.use(requestLogger);
 app.use(cors({ origin: corsOrigin }));
 app.use(express.json());
-app.use(requestLogger);
 
 app.use("/api/health", healthRouter);
 
