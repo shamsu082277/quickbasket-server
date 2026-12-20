@@ -4,6 +4,7 @@ import { HTTP_STATUS } from "../constants/http-status.js";
 import type { AuthenticatedUser } from "../interfaces/authenticated-user.interface.js";
 import { Cart } from "../modules/cart/cart.model.js";
 import { Order } from "../modules/order/order.model.js";
+import { Product } from "../modules/product/product.model.js";
 import { Shop } from "../modules/shop/shop.model.js";
 import { AppError } from "../utils/app-error.js";
 
@@ -98,4 +99,25 @@ export const requireOrderAccess: RequestHandler = async (req, _res, next) => {
     return;
   }
   throw new AppError("Order not found", HTTP_STATUS.NOT_FOUND);
+};
+
+export const requireProductShopAccess: RequestHandler = async (req, _res, next) => {
+  const user = getAuthenticatedUser(req.authUser);
+  if (user.role === "admin") {
+    next();
+    return;
+  }
+  if (user.role !== "manager") {
+    throw new AppError("Insufficient permissions", HTTP_STATUS.FORBIDDEN);
+  }
+
+  const productId = req.params.productId;
+  if (typeof productId !== "string" || !mongoose.isValidObjectId(productId)) {
+    throw new AppError("Product not found", HTTP_STATUS.NOT_FOUND);
+  }
+  const product = await Product.findById(productId).select("shop");
+  if (!product || !(await Shop.exists({ _id: product.shop, manager: user._id }))) {
+    throw new AppError("Product not found", HTTP_STATUS.NOT_FOUND);
+  }
+  next();
 };

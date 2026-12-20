@@ -11,4 +11,34 @@ export interface IProduct {
   stockQuantity: number;
   image?: string;
   isAvailable: boolean;
+  salesCount: number;
+}
+
+export type ProductSort = "newest" | "price_asc" | "price_desc" | "popularity";
+export type ProductAvailabilityFilter = "available" | "unavailable" | "all";
+
+export interface ProductResponse extends Omit<IProduct, "shop" | "category"> {
+  id: string;
+  shop: {
+    id: string;
+    name: string;
+    availability: string;
+  };
+  category: {
+    id: string;
+    name: string;
+    slug: string;
+  };
+}
+
+export interface ProductPagination<T> {
+  products: T[];
+  pagination: {
+    currentPage: number;
+    totalPages: number;
+    totalProducts: number;
+    pageSize: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  };
 }
