@@ -9,6 +9,13 @@ const envSchema = z.object({
   MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
   JWT_EXPIRES_IN_SECONDS: z.coerce.number().int().positive().default(900),
+  DEFAULT_SHOP_SEARCH_RADIUS_KM: z.coerce.number().positive().default(10),
+  MAX_SHOP_SEARCH_RADIUS_KM: z.coerce.number().positive().default(50),
+  DELIVERY_TARGET_MINUTES: z.coerce.number().int().positive().default(10),
+  DELIVERY_AVERAGE_SPEED_KMH: z.coerce.number().positive().default(15),
+  DELIVERY_ROUTE_DISTANCE_FACTOR: z.coerce.number().min(1).default(1.4),
+  DEFAULT_SHOP_PREPARATION_MINUTES: z.coerce.number().int().nonnegative().default(5),
+  DELIVERY_PREPARATION_BUFFER_MINUTES: z.coerce.number().int().nonnegative().default(2),
   CORS_ORIGIN: z.string().default("*"),
 });
 

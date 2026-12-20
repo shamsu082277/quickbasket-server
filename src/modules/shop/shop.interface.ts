@@ -33,3 +33,34 @@ export interface IShop {
   estimatedPreparationMinutes: number;
   minimumOrder?: number;
 }
+
+export interface ShopResponse extends Omit<IShop, "manager"> {
+  id: string;
+}
+
+export interface ShopDiscoveryItem extends ShopResponse {
+  distanceKm: number;
+  estimatedPreparationMinutes: number;
+  estimatedTravelMinutes: number;
+  estimatedDeliveryMinutes: number;
+  eligible: boolean;
+}
+
+export interface ShopDiscoveryResponse {
+  searchRadiusKm: number;
+  requestedAvailability: ShopAvailability;
+  shops: ShopDiscoveryItem[];
+  eligibleShops: ShopDiscoveryItem[];
+  alternatives: ShopDiscoveryItem[];
+  deliveryEstimate: {
+    targetMinutes: number;
+    guaranteed: false;
+    assumptions: {
+      averageTravelSpeedKmh: number;
+      routeDistanceFactor: number;
+      minimumPreparationMinutes: number;
+      preparationBufferMinutes: number;
+    };
+    method: string;
+  };
+}
