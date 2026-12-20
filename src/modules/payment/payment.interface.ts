@@ -13,5 +13,7 @@ export interface IPayment {
   status: PaymentStatus;
   provider?: string;
   providerReference?: string;
+  providerValidationId?: string;
+  redirectUrl?: string;
   paidAt?: Date;
 }

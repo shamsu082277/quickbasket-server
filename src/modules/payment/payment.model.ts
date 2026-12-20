@@ -28,6 +28,8 @@ const paymentSchema = new Schema<IPayment>(
     },
     provider: { type: String, trim: true, maxlength: 100 },
     providerReference: { type: String, trim: true, maxlength: 200 },
+    providerValidationId: { type: String, trim: true, maxlength: 200 },
+    redirectUrl: { type: String, trim: true, maxlength: 2048 },
     paidAt: { type: Date },
   },
   { timestamps: true },

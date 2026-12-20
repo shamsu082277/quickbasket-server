@@ -11,6 +11,8 @@ import productRouter from "./modules/product/product.route.js";
 import addressRouter from "./modules/address/address.route.js";
 import cartRouter from "./modules/cart/cart.route.js";
 import orderRouter from "./modules/order/order.route.js";
+import paymentRouter from "./modules/payment/payment.route.js";
+import analyticsRouter from "./modules/analytics/analytics.route.js";
 
 const app = express();
 
@@ -28,6 +30,8 @@ app.use("/api/products", productRouter);
 app.use("/api/addresses", addressRouter);
 app.use("/api/cart", cartRouter);
 app.use("/api/orders", orderRouter);
+app.use("/api/payments", paymentRouter);
+app.use("/api/analytics", analyticsRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

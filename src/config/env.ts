@@ -20,6 +20,17 @@ const envSchema = z
     DELIVERY_BASE_FEE: z.coerce.number().nonnegative().default(30),
     DELIVERY_FEE_PER_KM: z.coerce.number().nonnegative().default(5),
     PAYMENT_CURRENCY: z.string().regex(/^[A-Z]{3}$/).default("BDT"),
+    SSLCOMMERZ_STORE_ID: z.string().min(1).optional(),
+    SSLCOMMERZ_STORE_PASSWORD: z.string().min(1).optional(),
+    SSLCOMMERZ_BASE_URL: z
+      .string()
+      .url()
+      .default("https://sandbox.sslcommerz.com"),
+    SSLCOMMERZ_SUCCESS_URL: z.string().url().optional(),
+    SSLCOMMERZ_FAIL_URL: z.string().url().optional(),
+    SSLCOMMERZ_CANCEL_URL: z.string().url().optional(),
+    SSLCOMMERZ_IPN_URL: z.string().url().optional(),
+    LOW_STOCK_THRESHOLD: z.coerce.number().int().nonnegative().default(5),
     CORS_ORIGIN: z.string().default("*"),
   })
   .refine(
