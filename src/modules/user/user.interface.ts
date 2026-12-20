@@ -10,4 +10,5 @@ export interface IUser {
   authProviderId?: string;
   role: UserRole;
   accountStatus: UserStatus;
+  tokenVersion: number;
 }

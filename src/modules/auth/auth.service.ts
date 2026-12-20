@@ -1,0 +1,106 @@
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import type { Types, HydratedDocument } from "mongoose";
+import { BCRYPT_ROUNDS, JWT_ALGORITHM, JWT_AUDIENCE, JWT_ISSUER } from "../../constants/auth.js";
+import { env } from "../../config/env.js";
+import { HTTP_STATUS } from "../../constants/http-status.js";
+import { AppError } from "../../utils/app-error.js";
+import { User } from "../user/user.model.js";
+import type { IUser, UserRole, UserStatus } from "../user/user.interface.js";
+import type { LoginInput, RegisterInput, UpdateProfileInput } from "./auth.validation.js";
+
+export interface PublicUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  accountStatus: UserStatus;
+}
+
+export interface AuthResult {
+  user: PublicUser;
+  accessToken: string;
+}
+
+const dummyPasswordHash = bcrypt.hash("invalid-login-placeholder", BCRYPT_ROUNDS);
+
+const toPublicUser = (user: HydratedDocument<IUser>): PublicUser => ({
+  id: user._id.toString(),
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  accountStatus: user.accountStatus,
+});
+
+const issueAccessToken = (user: Pick<IUser, "tokenVersion"> & { _id: Types.ObjectId }): string =>
+  jwt.sign({ tokenVersion: user.tokenVersion }, env.JWT_SECRET, {
+    algorithm: JWT_ALGORITHM,
+    audience: JWT_AUDIENCE,
+    expiresIn: env.JWT_EXPIRES_IN_SECONDS,
+    issuer: JWT_ISSUER,
+    subject: user._id.toString(),
+  });
+
+export const register = async (input: RegisterInput): Promise<AuthResult> => {
+  const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
+  const user = await User.create({
+    name: input.name,
+    email: input.email,
+    passwordHash,
+    authProvider: "local",
+    role: "customer",
+    accountStatus: "active",
+  });
+
+  return { user: toPublicUser(user), accessToken: issueAccessToken(user) };
+};
+
+export const login = async (input: LoginInput): Promise<AuthResult> => {
+  const user = await User.findOne({ email: input.email }).select("+passwordHash");
+  const passwordHash = user?.passwordHash ?? (await dummyPasswordHash);
+  const passwordMatches = await bcrypt.compare(input.password, passwordHash);
+
+  if (!user || user.authProvider !== "local" || !user.passwordHash || !passwordMatches) {
+    throw new AppError("Invalid email or password", HTTP_STATUS.UNAUTHORIZED);
+  }
+  if (user.accountStatus !== "active") {
+    throw new AppError("Account is not active", HTTP_STATUS.FORBIDDEN);
+  }
+
+  return { user: toPublicUser(user), accessToken: issueAccessToken(user) };
+};
+
+export const getProfile = async (userId: Types.ObjectId): Promise<PublicUser> => {
+  const user = await User.findById(userId);
+  if (!user) {
+    throw new AppError("User not found", HTTP_STATUS.NOT_FOUND);
+  }
+  return toPublicUser(user);
+};
+
+export const updateProfile = async (
+  userId: Types.ObjectId,
+  input: UpdateProfileInput,
+): Promise<PublicUser> => {
+  const user = await User.findByIdAndUpdate(userId, input, {
+    new: true,
+    runValidators: true,
+  });
+  if (!user) {
+    throw new AppError("User not found", HTTP_STATUS.NOT_FOUND);
+  }
+  return toPublicUser(user);
+};
+
+export const logout = async (
+  userId: Types.ObjectId,
+  tokenVersion: number,
+): Promise<void> => {
+  const result = await User.updateOne(
+    { _id: userId, tokenVersion },
+    { $inc: { tokenVersion: 1 } },
+  );
+  if (result.matchedCount !== 1) {
+    throw new AppError("Authentication is no longer valid", HTTP_STATUS.UNAUTHORIZED);
+  }
+};
