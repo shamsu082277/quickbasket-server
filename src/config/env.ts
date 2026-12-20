@@ -17,6 +17,9 @@ const envSchema = z
     DELIVERY_ROUTE_DISTANCE_FACTOR: z.coerce.number().min(1).default(1.4),
     DEFAULT_SHOP_PREPARATION_MINUTES: z.coerce.number().int().nonnegative().default(5),
     DELIVERY_PREPARATION_BUFFER_MINUTES: z.coerce.number().int().nonnegative().default(2),
+    DELIVERY_BASE_FEE: z.coerce.number().nonnegative().default(30),
+    DELIVERY_FEE_PER_KM: z.coerce.number().nonnegative().default(5),
+    PAYMENT_CURRENCY: z.string().regex(/^[A-Z]{3}$/).default("BDT"),
     CORS_ORIGIN: z.string().default("*"),
   })
   .refine(

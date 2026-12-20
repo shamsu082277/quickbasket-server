@@ -8,6 +8,9 @@ import authRouter from "./modules/auth/auth.route.js";
 import healthRouter from "./modules/health/health.route.js";
 import shopRouter from "./modules/shop/shop.route.js";
 import productRouter from "./modules/product/product.route.js";
+import addressRouter from "./modules/address/address.route.js";
+import cartRouter from "./modules/cart/cart.route.js";
+import orderRouter from "./modules/order/order.route.js";
 
 const app = express();
 
@@ -22,6 +25,9 @@ app.use("/api/health", healthRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/shops", shopRouter);
 app.use("/api/products", productRouter);
+app.use("/api/addresses", addressRouter);
+app.use("/api/cart", cartRouter);
+app.use("/api/orders", orderRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

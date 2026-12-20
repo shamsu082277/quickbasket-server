@@ -31,14 +31,23 @@ const orderItemSchema = new Schema<OrderItem>({
     validate: Number.isInteger,
   },
   unitPrice: { type: Number, required: true, min: 0 },
+  regularUnitPrice: { type: Number, required: true, min: 0 },
 });
 
 const orderSchema = new Schema<IOrder>(
   {
+    orderNumber: { type: String, required: true, trim: true },
+    idempotencyKey: { type: String, required: true, trim: true },
     customer: { type: Schema.Types.ObjectId, ref: "User", required: true },
     shop: { type: Schema.Types.ObjectId, ref: "Shop", required: true },
     address: { type: Schema.Types.ObjectId, ref: "Address", required: true },
+    contactNumber: { type: String, required: true, trim: true, maxlength: 30 },
     deliveryAddress: { type: deliveryAddressSchema, required: true },
+    paymentMethod: {
+      type: String,
+      enum: ["cash_on_delivery", "card", "mobile_banking", "wallet", "other"],
+      required: true,
+    },
     items: {
       type: [orderItemSchema],
       required: true,
@@ -56,8 +65,8 @@ const orderSchema = new Schema<IOrder>(
       enum: [
         "pending",
         "confirmed",
-        "preparing",
-        "ready",
+        "processing",
+        "ready_for_delivery",
         "out_for_delivery",
         "delivered",
         "cancelled",
@@ -65,10 +74,14 @@ const orderSchema = new Schema<IOrder>(
       default: "pending",
       required: true,
     },
+    inventoryDeducted: { type: Boolean, default: false },
+    inventoryRestored: { type: Boolean, default: false },
   },
   { timestamps: true },
 );
 
+orderSchema.index({ orderNumber: 1 }, { unique: true });
+orderSchema.index({ customer: 1, idempotencyKey: 1 }, { unique: true });
 orderSchema.index({ customer: 1, createdAt: -1 });
 orderSchema.index({ shop: 1, status: 1, createdAt: -1 });
 

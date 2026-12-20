@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
-    "test": "tsx --test src/modules/product/product.test.ts",
+    "test": "tsx --test src/modules/product/product.test.ts src/modules/cart/cart.test.ts src/modules/order/order.test.ts",
     "start": "node dist/server.js"
   },
   "keywords": [],

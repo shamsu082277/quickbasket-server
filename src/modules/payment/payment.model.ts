@@ -5,6 +5,7 @@ const paymentSchema = new Schema<IPayment>(
   {
     order: { type: Schema.Types.ObjectId, ref: "Order", required: true },
     customer: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    shop: { type: Schema.Types.ObjectId, ref: "Shop", required: true },
     amount: { type: Number, required: true, min: 0 },
     currency: {
       type: String,
@@ -21,7 +22,7 @@ const paymentSchema = new Schema<IPayment>(
     },
     status: {
       type: String,
-      enum: ["pending", "authorized", "succeeded", "failed", "refunded"],
+      enum: ["pending", "paid", "failed", "cancelled", "refunded"],
       default: "pending",
       required: true,
     },
@@ -32,7 +33,9 @@ const paymentSchema = new Schema<IPayment>(
   { timestamps: true },
 );
 
-paymentSchema.index({ order: 1, createdAt: -1 });
+paymentSchema.index({ order: 1 }, { unique: true });
+paymentSchema.index({ customer: 1, createdAt: -1 });
+paymentSchema.index({ shop: 1, status: 1, createdAt: -1 });
 paymentSchema.index(
   { provider: 1, providerReference: 1 },
   {

@@ -8,5 +8,7 @@ export interface CartItem {
 
 export interface ICart {
   user: Types.ObjectId;
+  shop?: Types.ObjectId;
   items: CartItem[];
+  revision: number;
 }

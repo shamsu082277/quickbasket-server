@@ -15,7 +15,9 @@ const cartItemSchema = new Schema<CartItem>({
 const cartSchema = new Schema<ICart>(
   {
     user: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    shop: { type: Schema.Types.ObjectId, ref: "Shop" },
     items: { type: [cartItemSchema], default: [] },
+    revision: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true },
 );
