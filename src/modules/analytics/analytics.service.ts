@@ -11,7 +11,7 @@ interface DashboardOrder {
   shopId: string;
   status: string;
   total: number;
-  createdAt: string;
+  createdAt: string | null;
 }
 
 export interface DashboardResponse {
@@ -135,7 +135,7 @@ const buildDashboard = async (
       shopId: order.shop.toString(),
       status: order.status,
       total: order.total,
-      createdAt: order.createdAt.toISOString(),
+      createdAt: order.createdAt?.toISOString() ?? null,
     })),
     pagination: {
       currentPage: query.page,
