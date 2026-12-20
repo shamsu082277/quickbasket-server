@@ -51,13 +51,15 @@ export const initiatePaymentController: RequestHandler = async (req, res) => {
 export const paymentCallbackController: RequestHandler = async (req, res) => {
   paymentCallbackOutcomeSchema.parse(req.params.outcome);
   const { val_id: valId, tran_id: transactionId } = paymentCallbackSchema.parse(req.body);
-  await processPaymentCallback(transactionId, valId);
-  const response: ApiResponse<{ accepted: true }> = {
+  if (valId) await processPaymentCallback(transactionId, valId);
+  const response: ApiResponse<{ accepted: true; verified: boolean }> = {
     status: "success",
-    message: "Payment callback verified with the provider",
-    data: { accepted: true },
+    message: valId
+      ? "Payment callback verified with the provider"
+      : "Callback received; payment remains pending until provider verification",
+    data: { accepted: true, verified: Boolean(valId) },
   };
-  res.status(HTTP_STATUS.OK).json(response);
+  res.status(valId ? HTTP_STATUS.OK : HTTP_STATUS.ACCEPTED).json(response);
 };
 
 export const verifyPaymentController: RequestHandler = async (req, res) => {

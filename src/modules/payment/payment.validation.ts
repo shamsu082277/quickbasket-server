@@ -5,7 +5,7 @@ const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i);
 export const initiatePaymentSchema = z.object({}).strict();
 
 export const paymentCallbackSchema = z.object({
-  val_id: z.string().trim().min(1).max(200),
+  val_id: z.string().trim().min(1).max(200).optional(),
   tran_id: z.string().trim().min(1).max(200),
 });
 
