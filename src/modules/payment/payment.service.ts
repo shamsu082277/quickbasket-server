@@ -90,6 +90,16 @@ const getSslCommerzConfig = () => {
   };
 };
 
+export const isSslCommerzConfigured = (): boolean =>
+  Boolean(
+    env.SSLCOMMERZ_STORE_ID &&
+      env.SSLCOMMERZ_STORE_PASSWORD &&
+      env.SSLCOMMERZ_SUCCESS_URL &&
+      env.SSLCOMMERZ_FAIL_URL &&
+      env.SSLCOMMERZ_CANCEL_URL &&
+      env.SSLCOMMERZ_IPN_URL,
+  );
+
 const parseProviderResponse = async (response: Response): Promise<unknown> => {
   if (!response.ok) {
     throw new AppError("Payment provider request failed", HTTP_STATUS.BAD_GATEWAY);
@@ -312,7 +322,7 @@ export const initiatePayment = async (
 
 export const processPaymentCallback = async (
   transactionId: string,
-  valId: string,
+  valId?: string,
 ): Promise<PaymentResponse> => {
   const payment = await Payment.findOne({
     provider: "sslcommerz",
@@ -321,7 +331,9 @@ export const processPaymentCallback = async (
   if (!payment) throw new AppError("Payment transaction not found", HTTP_STATUS.NOT_FOUND);
   const order = await Order.findById(payment.order);
   if (!order) throw new AppError("Order not found", HTTP_STATUS.NOT_FOUND);
-  return applyVerifiedStatus(payment, order.total, valId, transactionId);
+  return valId
+    ? applyVerifiedStatus(payment, order.total, valId, transactionId)
+    : serializePayment(payment);
 };
 
 export const verifyPayment = async (

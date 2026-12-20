@@ -1,9 +1,13 @@
 import { Router } from "express";
 import { authenticate } from "../../middlewares/authenticate.js";
+import { requireAdmin } from "../../middlewares/authorize.js";
 import {
   getCurrentUserController,
+  getCustomersController,
+  getManagersController,
   loginController,
   logoutController,
+  approveManagerController,
   registerController,
   updateCurrentUserController,
 } from "./auth.controller.js";
@@ -15,5 +19,13 @@ authRouter.post("/login", loginController);
 authRouter.post("/logout", authenticate, logoutController);
 authRouter.get("/me", authenticate, getCurrentUserController);
 authRouter.patch("/me", authenticate, updateCurrentUserController);
+authRouter.get("/managers", authenticate, requireAdmin, getManagersController);
+authRouter.get("/customers", authenticate, requireAdmin, getCustomersController);
+authRouter.patch(
+  "/managers/:managerId/approve",
+  authenticate,
+  requireAdmin,
+  approveManagerController,
+);
 
 export default authRouter;

@@ -8,6 +8,8 @@ import {
   assignShopManager,
   createShop,
   discoverShops,
+  getAllShops,
+  getManagedShops,
   getShop,
   updateShop,
   updateShopAvailability,
@@ -97,6 +99,27 @@ export const discoverShopsController: RequestHandler = async (req, res) => {
     status: "success",
     message: "Nearby shop discovery complete",
     data: results,
+  };
+  res.status(HTTP_STATUS.OK).json(response);
+};
+
+export const getManagedShopsController: RequestHandler = async (req, res) => {
+  const shops = await getManagedShops(authenticatedUser(req)._id);
+  const response: ApiResponse<ShopResponse[]> = {
+    status: "success",
+    message: "Managed shops loaded",
+    data: shops,
+  };
+
+  res.status(HTTP_STATUS.OK).json(response);
+};
+
+export const getAllShopsController: RequestHandler = async (_req, res) => {
+  const shops = await getAllShops();
+  const response: ApiResponse<ShopResponse[]> = {
+    status: "success",
+    message: "Shops loaded",
+    data: shops,
   };
   res.status(HTTP_STATUS.OK).json(response);
 };

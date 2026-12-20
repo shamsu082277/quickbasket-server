@@ -13,6 +13,7 @@ interface CartLineResponse {
   productId: string;
   name: string;
   unit: string;
+  image?: string;
   quantity: number;
   unitPrice: number;
   regularUnitPrice: number;
@@ -141,6 +142,7 @@ export const getCart = async (userId: Types.ObjectId): Promise<CartResponse> => 
       productId: product._id.toString(),
       name: product.name,
       unit: product.unit,
+      ...(product.image !== undefined ? { image: product.image } : {}),
       quantity: item.quantity,
       unitPrice,
       regularUnitPrice: product.price,

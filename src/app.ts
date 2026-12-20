@@ -14,6 +14,7 @@ import orderRouter from "./modules/order/order.route.js";
 import paymentRouter from "./modules/payment/payment.route.js";
 import analyticsRouter from "./modules/analytics/analytics.route.js";
 import assistantRouter from "./modules/assistant/assistant.route.js";
+import categoryRouter from "./modules/category/category.route.js";
 
 const app = express();
 
@@ -34,6 +35,7 @@ app.use("/api/orders", orderRouter);
 app.use("/api/payments", paymentRouter);
 app.use("/api/analytics", analyticsRouter);
 app.use("/api/assistant", assistantRouter);
+app.use("/api/categories", categoryRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

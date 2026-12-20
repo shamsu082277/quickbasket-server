@@ -13,6 +13,7 @@ export const registerSchema = z
     name: z.string().trim().min(2).max(100),
     email: z.string().trim().email().toLowerCase(),
     password: passwordSchema,
+    role: z.enum(["customer", "manager"]).default("customer"),
   })
   .strict();
 

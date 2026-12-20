@@ -7,12 +7,14 @@ import {
   getCustomerPaymentHistoryController,
   getShopPaymentHistoryController,
   initiatePaymentController,
+  getPaymentMethodsController,
   paymentCallbackController,
   verifyPaymentController,
 } from "./payment.controller.js";
 
 const paymentRouter = Router();
 
+paymentRouter.get("/methods", getPaymentMethodsController);
 paymentRouter.post(
   "/callback/:outcome",
   express.urlencoded({ extended: false, limit: "10kb" }),

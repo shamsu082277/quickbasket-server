@@ -21,6 +21,7 @@ Set `MONGODB_URI` to a reachable MongoDB instance and replace `JWT_SECRET` with 
 | `MONGODB_URI` | MongoDB connection string |
 | `JWT_SECRET`, `JWT_EXPIRES_IN_SECONDS` | Signed bearer-token authentication |
 | `CORS_ORIGIN` | `*` or a comma-separated allowlist |
+| `FRONTEND_URL` | Frontend origin used to return the browser from SSLCommerz callbacks; set this to the deployed QuickBasket client |
 | `DEFAULT_SHOP_SEARCH_RADIUS_KM`, `MAX_SHOP_SEARCH_RADIUS_KM` | Shop discovery radius limits |
 | `DELIVERY_TARGET_MINUTES`, `DELIVERY_AVERAGE_SPEED_KMH`, `DELIVERY_ROUTE_DISTANCE_FACTOR` | Configurable delivery eligibility estimate |
 | `DEFAULT_SHOP_PREPARATION_MINUTES`, `DELIVERY_PREPARATION_BUFFER_MINUTES` | Preparation-time estimate |
@@ -33,16 +34,20 @@ Set `MONGODB_URI` to a reachable MongoDB instance and replace `JWT_SECRET` with 
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Optional server-side Gemini integration |
 | `GEMINI_REQUESTS_PER_MINUTE` | Per-customer assistant request limit |
 
-Use publicly reachable HTTPS callback URLs for payment testing; local callback URLs are not reachable by the provider. Keep all provider credentials server-side and out of source control.
+Use publicly reachable HTTPS callback URLs for payment testing; local callback URLs are not reachable by the provider. Set `FRONTEND_URL` to the deployed client so browser callbacks can return to the authenticated payment-result page. Keep all provider credentials server-side and out of source control.
 
 ## Authentication and access
 
 Registration and login return JWT bearer tokens. Send protected requests with `Authorization: Bearer <token>`. Public registration cannot create admins. The API uses `admin`, `manager`, and `customer` roles; manager access is checked against the assigned shop and customer resources are scoped to the signed-in customer. Roles, ownership, product prices, and checkout totals are never accepted as authority from client input.
 
+Public manager registration creates a pending manager application and does not issue a session token. Admins can review managers with `GET /api/auth/managers` and activate an application with `PATCH /api/auth/managers/:managerId/approve`. Admin user lists are available at `GET /api/auth/customers`; public admin registration is not supported.
+
 ## API areas
 
 - `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PATCH /api/auth/me`
 - `GET /api/shops/nearby`, `GET /api/shops/:shopId`; shop creation and management endpoints require appropriate roles.
+- `GET /api/shops/mine` returns the authenticated manager's shops; `GET /api/shops/admin` is admin-only. Shop discovery is bounded by the configured radius and returns alternatives when none meet the delivery target.
+- Categories: `GET /api/categories` (optionally filtered by `shopId`); category creation, updates, and deactivation are admin-only.
 - `GET /api/products/search`, `GET /api/products`, `GET /api/products/:productId`; management routes are under `/api/products/shop/:shopId` and `/api/products/manage/shop/:shopId`.
 - Customer addresses: `/api/addresses`. Customer cart: `/api/cart`.
 - Customer checkout/history: `POST /api/orders`, `GET /api/orders/me`; shop order management: `/api/orders/shop/:shopId`.

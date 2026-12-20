@@ -1,9 +1,13 @@
 import type { RequestHandler } from "express";
+import { Types } from "mongoose";
 import { HTTP_STATUS } from "../../constants/http-status.js";
 import type { ApiResponse } from "../../interfaces/api-response.interface.js";
 import type { AuthenticatedUser } from "../../interfaces/authenticated-user.interface.js";
 import { AppError } from "../../utils/app-error.js";
 import {
+  approveManager,
+  getCustomers,
+  getManagers,
   getProfile,
   login,
   logout,
@@ -69,6 +73,40 @@ export const updateCurrentUserController: RequestHandler = async (req, res) => {
     status: "success",
     message: "Profile updated",
     data: profile,
+  };
+  res.status(HTTP_STATUS.OK).json(response);
+};
+
+export const getManagersController: RequestHandler = async (_req, res) => {
+  const managers = await getManagers();
+  const response: ApiResponse<PublicUser[]> = {
+    status: "success",
+    message: "Store managers loaded",
+    data: managers,
+  };
+  res.status(HTTP_STATUS.OK).json(response);
+};
+
+export const getCustomersController: RequestHandler = async (_req, res) => {
+  const customers = await getCustomers();
+  const response: ApiResponse<PublicUser[]> = {
+    status: "success",
+    message: "Customers loaded",
+    data: customers,
+  };
+  res.status(HTTP_STATUS.OK).json(response);
+};
+
+export const approveManagerController: RequestHandler = async (req, res) => {
+  const managerId = req.params.managerId;
+  if (typeof managerId !== "string" || !/^[a-f\d]{24}$/i.test(managerId)) {
+    throw new AppError("Invalid managerId", HTTP_STATUS.BAD_REQUEST);
+  }
+  const manager = await approveManager(new Types.ObjectId(managerId));
+  const response: ApiResponse<PublicUser> = {
+    status: "success",
+    message: "Store manager approved",
+    data: manager,
   };
   res.status(HTTP_STATUS.OK).json(response);
 };

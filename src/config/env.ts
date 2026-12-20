@@ -40,6 +40,7 @@ const envSchema = z
     SSLCOMMERZ_FAIL_URL: optionalUrl,
     SSLCOMMERZ_CANCEL_URL: optionalUrl,
     SSLCOMMERZ_IPN_URL: optionalUrl,
+    FRONTEND_URL: optionalUrl,
     LOW_STOCK_THRESHOLD: z.coerce.number().int().nonnegative().default(5),
     GEMINI_API_KEY: optionalNonEmptyString,
     GEMINI_MODEL: z.string().min(1).default("gemini-2.5-flash"),

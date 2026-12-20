@@ -19,7 +19,7 @@ export interface PublicUser {
 
 export interface AuthResult {
   user: PublicUser;
-  accessToken: string;
+  accessToken?: string;
 }
 
 const dummyPasswordHash = bcrypt.hash("invalid-login-placeholder", BCRYPT_ROUNDS);
@@ -42,17 +42,21 @@ const issueAccessToken = (user: Pick<IUser, "tokenVersion"> & { _id: Types.Objec
   });
 
 export const register = async (input: RegisterInput): Promise<AuthResult> => {
+  const isManagerApplication = input.role === "manager";
   const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
   const user = await User.create({
     name: input.name,
     email: input.email,
     passwordHash,
     authProvider: "local",
-    role: "customer",
-    accountStatus: "active",
+    role: input.role,
+    accountStatus: isManagerApplication ? "pending_verification" : "active",
   });
 
-  return { user: toPublicUser(user), accessToken: issueAccessToken(user) };
+  return {
+    user: toPublicUser(user),
+    ...(isManagerApplication ? {} : { accessToken: issueAccessToken(user) }),
+  };
 };
 
 export const login = async (input: LoginInput): Promise<AuthResult> => {
@@ -103,4 +107,26 @@ export const logout = async (
   if (result.matchedCount !== 1) {
     throw new AppError("Authentication is no longer valid", HTTP_STATUS.UNAUTHORIZED);
   }
+};
+
+export const getManagers = async (): Promise<PublicUser[]> => {
+  const managers = await User.find({ role: "manager" }).sort({ createdAt: -1 });
+  return managers.map((manager) => toPublicUser(manager));
+};
+
+export const getCustomers = async (): Promise<PublicUser[]> => {
+  const customers = await User.find({ role: "customer" }).sort({ createdAt: -1 });
+  return customers.map((customer) => toPublicUser(customer));
+};
+
+export const approveManager = async (managerId: Types.ObjectId): Promise<PublicUser> => {
+  const manager = await User.findOneAndUpdate(
+    { _id: managerId, role: "manager", accountStatus: "pending_verification" },
+    { $set: { accountStatus: "active" } },
+    { new: true, runValidators: true },
+  );
+  if (!manager) {
+    throw new AppError("Pending manager application not found", HTTP_STATUS.NOT_FOUND);
+  }
+  return toPublicUser(manager);
 };

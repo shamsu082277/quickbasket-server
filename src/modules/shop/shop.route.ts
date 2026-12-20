@@ -6,6 +6,8 @@ import {
   assignShopManagerController,
   createShopController,
   discoverShopsController,
+  getAllShopsController,
+  getManagedShopsController,
   getShopController,
   updateShopAvailabilityController,
   updateShopController,
@@ -15,6 +17,8 @@ import {
 const shopRouter = Router();
 
 shopRouter.get("/nearby", discoverShopsController);
+shopRouter.get("/mine", authenticate, requireRoles("manager"), getManagedShopsController);
+shopRouter.get("/admin", authenticate, requireAdmin, getAllShopsController);
 shopRouter.post("/", authenticate, requireRoles("admin", "manager"), createShopController);
 shopRouter.patch(
   "/:shopId/manager",

@@ -4,11 +4,13 @@ import { HTTP_STATUS } from "../../constants/http-status.js";
 import type { ApiResponse } from "../../interfaces/api-response.interface.js";
 import type { AuthenticatedUser } from "../../interfaces/authenticated-user.interface.js";
 import { AppError } from "../../utils/app-error.js";
+import { env } from "../../config/env.js";
 import {
   getAdminPaymentHistory,
   getCustomerPaymentHistory,
   getShopPaymentHistory,
   initiatePayment,
+  isSslCommerzConfigured,
   processPaymentCallback,
   verifyPayment,
   type PaymentPagination,
@@ -34,6 +36,15 @@ const authenticatedUser = (req: Express.Request): AuthenticatedUser => {
 const parseId = (id: unknown): Types.ObjectId =>
   new Types.ObjectId(paymentIdSchema.parse(id));
 
+export const getPaymentMethodsController: RequestHandler = async (_req, res) => {
+  const response: ApiResponse<{ cashOnDelivery: true; sslCommerz: boolean }> = {
+    status: "success",
+    message: "Payment methods loaded",
+    data: { cashOnDelivery: true, sslCommerz: isSslCommerzConfigured() },
+  };
+  res.status(HTTP_STATUS.OK).json(response);
+};
+
 export const initiatePaymentController: RequestHandler = async (req, res) => {
   initiatePaymentSchema.parse(req.body ?? {});
   const result = await initiatePayment(
@@ -49,17 +60,23 @@ export const initiatePaymentController: RequestHandler = async (req, res) => {
 };
 
 export const paymentCallbackController: RequestHandler = async (req, res) => {
-  paymentCallbackOutcomeSchema.parse(req.params.outcome);
+  const outcome = paymentCallbackOutcomeSchema.parse(req.params.outcome);
   const { val_id: valId, tran_id: transactionId } = paymentCallbackSchema.parse(req.body);
-  if (valId) await processPaymentCallback(transactionId, valId);
+  const payment = await processPaymentCallback(transactionId, valId);
+  if (outcome !== "ipn" && env.FRONTEND_URL) {
+    const resultUrl = new URL("/checkout/payment-result", env.FRONTEND_URL);
+    resultUrl.searchParams.set("orderId", payment.orderId);
+    res.redirect(HTTP_STATUS.SEE_OTHER, resultUrl.toString());
+    return;
+  }
   const response: ApiResponse<{ accepted: true; verified: boolean }> = {
     status: "success",
     message: valId
       ? "Payment callback verified with the provider"
       : "Callback received; payment remains pending until provider verification",
-    data: { accepted: true, verified: Boolean(valId) },
+    data: { accepted: true, verified: payment.status !== "pending" },
   };
-  res.status(valId ? HTTP_STATUS.OK : HTTP_STATUS.ACCEPTED).json(response);
+  res.status(payment.status === "pending" ? HTTP_STATUS.ACCEPTED : HTTP_STATUS.OK).json(response);
 };
 
 export const verifyPaymentController: RequestHandler = async (req, res) => {

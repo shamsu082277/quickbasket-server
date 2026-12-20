@@ -125,6 +125,18 @@ export const getShop = async (shopId: Types.ObjectId): Promise<ShopResponse> => 
   return serializeShop(shop);
 };
 
+export const getManagedShops = async (
+  managerId: Types.ObjectId,
+): Promise<ShopResponse[]> => {
+  const shops = await Shop.find({ manager: managerId }).sort({ name: 1 });
+  return shops.map(serializeShop);
+};
+
+export const getAllShops = async (): Promise<ShopResponse[]> => {
+  const shops = await Shop.find().sort({ name: 1 });
+  return shops.map(serializeShop);
+};
+
 export const updateShop = async (
   shopId: Types.ObjectId,
   user: AuthenticatedUser,
