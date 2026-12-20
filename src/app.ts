@@ -1,0 +1,23 @@
+import cors from "cors";
+import express from "express";
+import { env } from "./config/env.js";
+import { errorHandler } from "./middlewares/error-handler.js";
+import { notFoundHandler } from "./middlewares/not-found.js";
+import { requestLogger } from "./middlewares/request-logger.js";
+import healthRouter from "./modules/health/health.route.js";
+
+const app = express();
+
+const corsOrigin =
+  env.CORS_ORIGIN === "*" ? "*" : env.CORS_ORIGIN.split(",").map((origin) => origin.trim());
+
+app.use(cors({ origin: corsOrigin }));
+app.use(express.json());
+app.use(requestLogger);
+
+app.use("/api/health", healthRouter);
+
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+export default app;
