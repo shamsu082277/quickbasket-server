@@ -10,10 +10,12 @@ export const geoPointSchema = new Schema<GeoJSONPoint>(
       validate: {
         validator: (coordinates: number[]) =>
           coordinates.length === 2 &&
-          coordinates[0] >= -180 &&
-          coordinates[0] <= 180 &&
-          coordinates[1] >= -90 &&
-          coordinates[1] <= 90,
+          coordinates.every(
+            (coordinate, index) =>
+              Number.isFinite(coordinate) &&
+              coordinate >= (index === 0 ? -180 : -90) &&
+              coordinate <= (index === 0 ? 180 : 90),
+          ),
         message: "Coordinates must be [longitude, latitude] within valid ranges",
       },
     },

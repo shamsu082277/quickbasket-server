@@ -7,7 +7,6 @@ const userSchema = new Schema<IUser>(
     email: {
       type: String,
       required: true,
-      unique: true,
       lowercase: true,
       trim: true,
       maxlength: 254,
@@ -22,7 +21,7 @@ const userSchema = new Schema<IUser>(
     },
     authProviderId: { type: String, trim: true },
     role: { type: String, enum: ["admin", "manager", "customer"], default: "customer" },
-    status: {
+    accountStatus: {
       type: String,
       enum: ["active", "suspended", "pending_verification"],
       default: "active",
@@ -32,10 +31,17 @@ const userSchema = new Schema<IUser>(
 );
 
 userSchema.pre("validate", function () {
-  if (this.authProvider === "local" && !this.passwordHash) {
+  const credentialsChanged =
+    this.isNew || this.isModified("passwordHash") || this.isModified("authProvider");
+
+  if (this.authProvider === "local" && !this.passwordHash && credentialsChanged) {
     this.invalidate("passwordHash", "A password hash is required for local accounts");
   }
-  if (this.authProvider !== "local" && !this.authProviderId) {
+  if (
+    this.authProvider !== "local" &&
+    !this.authProviderId &&
+    (this.isNew || this.isModified("authProviderId") || this.isModified("authProvider"))
+  ) {
     this.invalidate("authProviderId", "An authentication reference is required");
   }
 });

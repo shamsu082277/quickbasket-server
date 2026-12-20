@@ -24,6 +24,9 @@ const addressSchema = new Schema<IAddress>(
   { timestamps: true },
 );
 
-addressSchema.index({ user: 1, isDefault: 1 });
+addressSchema.index(
+  { user: 1 },
+  { unique: true, partialFilterExpression: { isDefault: true } },
+);
 
 export const Address = model<IAddress>("Address", addressSchema);

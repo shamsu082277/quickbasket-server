@@ -9,5 +9,5 @@ export interface IUser {
   authProvider: AuthProvider;
   authProviderId?: string;
   role: UserRole;
-  status: UserStatus;
+  accountStatus: UserStatus;
 }
