@@ -11,6 +11,7 @@ import {
   initiatePayment,
   isStripeConfigured,
   processStripeWebhook,
+  getPaymentStatusForOrder,
   verifyPayment,
   type PaymentPagination,
   type PaymentPage,
@@ -81,6 +82,19 @@ export const verifyPaymentController: RequestHandler = async (req, res) => {
     message: "Payment verification complete",
     data: payment,
   };
+  res.status(HTTP_STATUS.OK).json(response);
+};
+
+export const getPaymentStatusForOrderController: RequestHandler = async (req, res) => {
+  const orderId = new Types.ObjectId(paymentIdSchema.parse(req.params.orderId));
+  const payment = await getPaymentStatusForOrder(orderId, authenticatedUser(req)._id);
+  const response: ApiResponse<PaymentResponse> = {
+    status: "success",
+    message: "Payment status loaded",
+    data: payment,
+  };
+  res.status(HTTP_STATUS.OK).json(response);
+};
   res.status(HTTP_STATUS.OK).json(response);
 };
 

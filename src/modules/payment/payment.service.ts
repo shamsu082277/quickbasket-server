@@ -73,6 +73,9 @@ export const initiatePayment = async (
   if (order.status === "cancelled") {
     throw new AppError("Cancelled orders cannot be paid", HTTP_STATUS.CONFLICT);
   }
+  if (order.status === "delivered") {
+    throw new AppError("Delivered orders cannot start another payment", HTTP_STATUS.CONFLICT);
+  }
 
   const payment = await Payment.findOne({ order: order._id, customer: customerId });
   if (!payment) throw new AppError("Payment record not found", HTTP_STATUS.NOT_FOUND);
@@ -82,7 +85,7 @@ export const initiatePayment = async (
   if (payment.status === "paid") {
     throw new AppError("Order is already paid", HTTP_STATUS.CONFLICT);
   }
-  if (payment.redirectUrl && payment.providerReference) {
+  if (payment.status === "pending" && payment.redirectUrl && payment.providerReference) {
     return { payment: serializePayment(payment), checkoutUrl: payment.redirectUrl };
   }
 
@@ -133,7 +136,7 @@ export const initiatePayment = async (
     }
 
     const updated = await Payment.findOneAndUpdate(
-      { _id: payment._id, status: "pending" },
+      { _id: payment._id, status: { $in: ["pending", "failed", "cancelled"] } },
       {
         $set: {
           provider: "stripe",
@@ -215,6 +218,59 @@ export const verifyPayment = async (
   return serializePayment(updated ?? payment);
 };
 
+export const getPaymentStatusForOrder = async (
+  orderId: Types.ObjectId,
+  customerId: Types.ObjectId,
+): Promise<PaymentResponse> => {
+  const order = await Order.findOne({ _id: orderId, customer: customerId });
+  if (!order) throw new AppError("Order not found", HTTP_STATUS.NOT_FOUND);
+  const payment = await Payment.findOne({ order: order._id, customer: customerId });
+  if (!payment) throw new AppError("Payment record not found", HTTP_STATUS.NOT_FOUND);
+
+  if (payment.provider === "stripe" && payment.providerReference && payment.status === "pending") {
+    const stripe = stripeClient();
+    if (stripe) {
+      try {
+        const session = await stripe.checkout.sessions.retrieve(payment.providerReference);
+        if (
+          session.metadata?.orderId === order._id.toString() &&
+          session.metadata?.paymentId === payment._id.toString() &&
+          session.currency?.toUpperCase() === "BDT" &&
+          Number(session.amount_total ?? 0) === Math.round(order.total * 100)
+        ) {
+          if (session.payment_status === "paid") {
+            const updated = await Payment.findOneAndUpdate(
+              { _id: payment._id, status: { $ne: "paid" } },
+              {
+                $set: {
+                  status: "paid",
+                  providerValidationId: typeof session.payment_intent === "string"
+                    ? session.payment_intent
+                    : session.payment_intent?.id,
+                  paidAt: new Date(),
+                },
+              },
+              { new: true },
+            );
+            return serializePayment(updated ?? payment);
+          }
+          if (session.status === "expired") {
+            const updated = await Payment.findOneAndUpdate(
+              { _id: payment._id },
+              { $set: { status: "cancelled" } },
+              { new: true },
+            );
+            return serializePayment(updated ?? payment);
+          }
+        }
+      } catch {
+        // Keep the persisted pending state if Stripe is temporarily unavailable.
+      }
+    }
+  }
+  return serializePayment(payment);
+};
+
 export const processStripeWebhook = async (
   rawBody: Buffer,
   signature: string,
@@ -237,7 +293,12 @@ export const processStripeWebhook = async (
     );
   }
 
-  if (!["checkout.session.completed", "checkout.session.expired", "checkout.session.async_payment_failed"].includes(event.type)) {
+  if (![
+    "checkout.session.completed",
+    "checkout.session.async_payment_succeeded",
+    "checkout.session.async_payment_failed",
+    "checkout.session.expired",
+  ].includes(event.type)) {
     return [];
   }
   const session = event.data.object as Stripe.Checkout.Session;
@@ -259,7 +320,11 @@ export const processStripeWebhook = async (
   }
 
   let status: PaymentStatus;
-  if (event.type === "checkout.session.completed" && session.payment_status === "paid") {
+  if (
+    (event.type === "checkout.session.completed" ||
+      event.type === "checkout.session.async_payment_succeeded") &&
+    session.payment_status === "paid"
+  ) {
     status = "paid";
   } else if (event.type === "checkout.session.expired") {
     status = "cancelled";

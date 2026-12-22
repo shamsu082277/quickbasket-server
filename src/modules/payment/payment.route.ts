@@ -9,11 +9,18 @@ import {
   initiatePaymentController,
   getPaymentMethodsController,
   verifyPaymentController,
+  getPaymentStatusForOrderController,
 } from "./payment.controller.js";
 
 const paymentRouter = Router();
 
 paymentRouter.get("/methods", getPaymentMethodsController);
+paymentRouter.get(
+  "/orders/:orderId/status",
+  authenticate,
+  requireRoles("customer"),
+  getPaymentStatusForOrderController,
+);
 paymentRouter.post(
   "/orders/:orderId/initiate",
   authenticate,
