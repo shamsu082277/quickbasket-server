@@ -47,6 +47,11 @@ const envSchema = z
     GEMINI_REQUESTS_PER_MINUTE: z.coerce.number().int().positive().default(10),
     CORS_ORIGIN: z.string().default("*"),
     GOOGLE_CLIENT_ID: optionalNonEmptyString,
+    GOOGLE_CLIENT_SECRET: optionalNonEmptyString,
+    STRIPE_SECRET_KEY: optionalNonEmptyString,
+    STRIPE_PUBLISHABLE_KEY: optionalNonEmptyString,
+    STRIPE_WEBHOOK_SECRET: optionalNonEmptyString,
+    STRIPE_CURRENCY: z.string().regex(/^[a-z]{3}$/).default("usd"),
   })
   .refine(
     (settings) =>

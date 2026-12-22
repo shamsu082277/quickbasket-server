@@ -1,16 +1,16 @@
-import { randomUUID } from "node:crypto";
+import Stripe from "stripe";
 import { Types, type HydratedDocument } from "mongoose";
 import { z } from "zod";
 import { env } from "../../config/env.js";
 import { HTTP_STATUS } from "../../constants/http-status.js";
 import type { AuthenticatedUser } from "../../interfaces/authenticated-user.interface.js";
 import { Order } from "../order/order.model.js";
-import { Payment } from "./payment.model.js";
-import type { IPayment, PaymentStatus } from "./payment.interface.js";
-import type { PaymentHistoryQuery } from "./payment.validation.js";
 import { Shop } from "../shop/shop.model.js";
 import { User } from "../user/user.model.js";
 import { AppError } from "../../utils/app-error.js";
+import { Payment } from "./payment.model.js";
+import type { IPayment, PaymentStatus } from "./payment.interface.js";
+import type { PaymentHistoryQuery } from "./payment.validation.js";
 
 type PaymentDocument = HydratedDocument<IPayment>;
 
@@ -41,23 +41,6 @@ export interface PaymentPagination {
   };
 }
 
-const validationResponseSchema = z
-  .object({
-    status: z.string(),
-    tran_id: z.string(),
-    currency: z.string(),
-    amount: z.union([z.string(), z.number().finite()]),
-    val_id: z.string().optional(),
-  })
-  .passthrough();
-
-const initResponseSchema = z
-  .object({
-    status: z.string(),
-    GatewayPageURL: z.string().url().optional(),
-  })
-  .passthrough();
-
 const serializePayment = (payment: PaymentDocument): PaymentResponse => ({
   id: payment._id.toString(),
   orderId: payment.order.toString(),
@@ -68,133 +51,20 @@ const serializePayment = (payment: PaymentDocument): PaymentResponse => ({
   ...(payment.providerReference ? { transactionId: payment.providerReference } : {}),
 });
 
-const getSslCommerzConfig = () => {
-  const { SSLCOMMERZ_STORE_ID, SSLCOMMERZ_STORE_PASSWORD } = env;
-  const callbackUrls = [
-    env.SSLCOMMERZ_SUCCESS_URL,
-    env.SSLCOMMERZ_FAIL_URL,
-    env.SSLCOMMERZ_CANCEL_URL,
-    env.SSLCOMMERZ_IPN_URL,
-  ];
-  if (!SSLCOMMERZ_STORE_ID || !SSLCOMMERZ_STORE_PASSWORD || callbackUrls.some((url) => !url)) {
-    throw new AppError("SSLCommerz is not configured", HTTP_STATUS.SERVICE_UNAVAILABLE);
-  }
-  return {
-    storeId: SSLCOMMERZ_STORE_ID,
-    storePassword: SSLCOMMERZ_STORE_PASSWORD,
-    successUrl: env.SSLCOMMERZ_SUCCESS_URL!,
-    failUrl: env.SSLCOMMERZ_FAIL_URL!,
-    cancelUrl: env.SSLCOMMERZ_CANCEL_URL!,
-    ipnUrl: env.SSLCOMMERZ_IPN_URL!,
-    baseUrl: env.SSLCOMMERZ_BASE_URL.replace(/\/+$/, ""),
-  };
-};
+const stripeClient = (): Stripe | null =>
+  env.STRIPE_SECRET_KEY
+    ? new Stripe(env.STRIPE_SECRET_KEY)
+    : null;
 
-export const isSslCommerzConfigured = (): boolean =>
+export const isStripeConfigured = (): boolean =>
   Boolean(
-    env.SSLCOMMERZ_STORE_ID &&
-      env.SSLCOMMERZ_STORE_PASSWORD &&
-      env.SSLCOMMERZ_SUCCESS_URL &&
-      env.SSLCOMMERZ_FAIL_URL &&
-      env.SSLCOMMERZ_CANCEL_URL &&
-      env.SSLCOMMERZ_IPN_URL,
+    env.STRIPE_SECRET_KEY &&
+      env.STRIPE_WEBHOOK_SECRET &&
+      env.STRIPE_CURRENCY.toLowerCase() === "bdt" &&
+      env.FRONTEND_URL,
   );
 
-const parseProviderResponse = async (response: Response): Promise<unknown> => {
-  if (!response.ok) {
-    throw new AppError("Payment provider request failed", HTTP_STATUS.BAD_GATEWAY);
-  }
-  try {
-    return await response.json();
-  } catch {
-    throw new AppError("Payment provider returned an invalid response", HTTP_STATUS.BAD_GATEWAY);
-  }
-};
-
-const requestProvider = async (url: string, init: RequestInit): Promise<unknown> => {
-  let response: Response;
-  try {
-    response = await fetch(url, { ...init, signal: AbortSignal.timeout(10_000) });
-  } catch (error) {
-    console.error("SSLCommerz request failed", error);
-    throw new AppError("Payment provider is unavailable", HTTP_STATUS.BAD_GATEWAY);
-  }
-  return parseProviderResponse(response);
-};
-
-const validateWithProvider = async (
-  valId: string,
-): Promise<z.infer<typeof validationResponseSchema>> => {
-  const config = getSslCommerzConfig();
-  const url = new URL(`${config.baseUrl}/validator/api/validationserverAPI.php`);
-  url.search = new URLSearchParams({
-    val_id: valId,
-    store_id: config.storeId,
-    store_passwd: config.storePassword,
-    format: "json",
-  }).toString();
-  const body = await requestProvider(url.toString(), { method: "GET" });
-  const parsed = validationResponseSchema.safeParse(body);
-  if (!parsed.success) {
-    throw new AppError("Payment provider returned an invalid validation response", HTTP_STATUS.BAD_GATEWAY);
-  }
-  return parsed.data;
-};
-
-const applyVerifiedStatus = async (
-  payment: PaymentDocument,
-  orderTotal: number,
-  valId: string,
-  transactionId: string,
-): Promise<PaymentResponse> => {
-  const verified = await validateWithProvider(valId);
-  if (
-    verified.val_id !== undefined && verified.val_id !== valId ||
-    verified.tran_id !== transactionId ||
-    payment.providerReference !== transactionId ||
-    verified.currency.toUpperCase() !== payment.currency ||
-    Math.abs(Number(verified.amount) - payment.amount) >= 0.01 ||
-    Math.abs(payment.amount - orderTotal) >= 0.01
-  ) {
-    throw new AppError("Payment verification details do not match the order", HTTP_STATUS.CONFLICT);
-  }
-
-  const statusValue = verified.status.toUpperCase();
-  const status: PaymentStatus =
-    statusValue === "VALID" || statusValue === "VALIDATED"
-      ? "paid"
-      : statusValue === "CANCELLED" || statusValue === "CANCELED"
-        ? "cancelled"
-        : statusValue === "FAILED" || statusValue === "FAIL"
-          ? "failed"
-          : (() => {
-              throw new AppError("Payment has not been verified", HTTP_STATUS.CONFLICT);
-            })();
-
-  const order = await Order.findById(payment.order).select("status");
-  if (!order) throw new AppError("Order not found", HTTP_STATUS.NOT_FOUND);
-  if (status === "paid" && order.status === "cancelled") {
-    throw new AppError("Cancelled orders cannot be paid", HTTP_STATUS.CONFLICT);
-  }
-  const updated = await Payment.findOneAndUpdate(
-    { _id: payment._id, providerReference: transactionId, status: "pending" },
-    {
-      $set: {
-        status,
-        providerValidationId: valId,
-        ...(status === "paid" ? { paidAt: new Date() } : {}),
-      },
-    },
-    { new: true },
-  );
-  if (updated) return serializePayment(updated);
-
-  const latest = await Payment.findById(payment._id);
-  if (latest?.status === status && latest.providerReference === transactionId) {
-    return serializePayment(latest);
-  }
-  throw new AppError("Payment status changed before verification completed", HTTP_STATUS.CONFLICT);
-};
+export const isSslCommerzConfigured = (): boolean => false;
 
 export const initiatePayment = async (
   orderId: Types.ObjectId,
@@ -214,146 +84,209 @@ export const initiatePayment = async (
   if (payment.status === "paid") {
     throw new AppError("Order is already paid", HTTP_STATUS.CONFLICT);
   }
-  if (payment.status === "pending" && payment.redirectUrl) {
+  if (payment.redirectUrl && payment.providerReference) {
     return { payment: serializePayment(payment), checkoutUrl: payment.redirectUrl };
   }
-  if (payment.status === "pending" && payment.providerReference) {
-    throw new AppError("Payment initiation is already in progress", HTTP_STATUS.CONFLICT);
-  }
 
-  const config = getSslCommerzConfig();
+  if (!isStripeConfigured()) {
+    throw new AppError(
+      "Stripe online payment requires STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, FRONTEND_URL, and STRIPE_CURRENCY=bdt. Use Cash on Delivery until the Stripe account supports BDT.",
+      HTTP_STATUS.SERVICE_UNAVAILABLE,
+    );
+  }
+  const stripe = stripeClient();
+  if (!stripe) throw new AppError("Stripe is unavailable", HTTP_STATUS.SERVICE_UNAVAILABLE);
+
   const customer = await User.findById(customerId).select("name email");
   if (!customer) throw new AppError("User not found", HTTP_STATUS.NOT_FOUND);
-  const transactionId = `QB${randomUUID().replace(/-/g, "")}`;
-  const previousReference = payment.providerReference;
-  const reservationFilter: Record<string, unknown> = {
-    _id: payment._id,
-    status: payment.status,
-  };
-  if (previousReference) reservationFilter.providerReference = previousReference;
-  else reservationFilter.providerReference = { $exists: false };
 
-  const reservedPayment = await Payment.findOneAndUpdate(
-    reservationFilter,
-    {
-      $set: {
-        status: "pending",
-        provider: "sslcommerz",
-        providerReference: transactionId,
-      },
-      $unset: { redirectUrl: 1, paidAt: 1 },
-    },
-    { new: true },
-  );
-  if (!reservedPayment) {
-    throw new AppError("Payment changed during initiation; please retry", HTTP_STATUS.CONFLICT);
-  }
-
-  const form = new URLSearchParams({
-    store_id: config.storeId,
-    store_passwd: config.storePassword,
-    total_amount: payment.amount.toFixed(2),
-    currency: payment.currency,
-    tran_id: transactionId,
-    success_url: config.successUrl,
-    fail_url: config.failUrl,
-    cancel_url: config.cancelUrl,
-    ipn_url: config.ipnUrl,
-    shipping_method: "NO",
-    product_name: order.items.map((item) => item.name).join(", ").slice(0, 255),
-    product_category: "Grocery",
-    product_profile: "general",
-    cus_name: order.deliveryAddress.recipientName,
-    cus_email: customer.email,
-    cus_add1: order.deliveryAddress.streetAddress,
-    cus_city: order.deliveryAddress.city ?? order.deliveryAddress.locality,
-    cus_country: "Bangladesh",
-    cus_phone: order.contactNumber,
-  });
-
-  let responseBody: unknown;
   try {
-    responseBody = await requestProvider(`${config.baseUrl}/gwprocess/v4/api.php`, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: form,
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      customer_email: customer.email,
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: "bdt",
+            unit_amount: Math.round(order.total * 100),
+            product_data: {
+              name: `QuickBasket order ${order.orderNumber}`,
+              description: order.items.map((item) => `${item.name} x${item.quantity}`).join(", ").slice(0, 500),
+            },
+          },
+        },
+      ],
+      metadata: {
+        orderId: order._id.toString(),
+        paymentId: payment._id.toString(),
+      },
+      payment_intent_data: {
+        metadata: {
+          orderId: order._id.toString(),
+          paymentId: payment._id.toString(),
+        },
+      },
+      success_url: `${env.FRONTEND_URL}/checkout/payment-result?orderId=${encodeURIComponent(order._id.toString())}`,
+      cancel_url: `${env.FRONTEND_URL}/checkout/payment-result?orderId=${encodeURIComponent(order._id.toString())}&cancelled=1`,
     });
-  } catch (error) {
-    await Payment.updateOne(
-      { _id: payment._id, providerReference: transactionId, status: "pending" },
-      { $set: { status: "failed" } },
-    );
-    throw error;
-  }
-  const providerResponse = initResponseSchema.safeParse(responseBody);
-  const checkoutUrl = providerResponse.data?.GatewayPageURL;
-  const validGatewayUrl =
-    checkoutUrl !== undefined &&
-    (() => {
-      const url = new URL(checkoutUrl);
-      return (
-        url.protocol === "https:" &&
-        (url.hostname === "sslcommerz.com" || url.hostname.endsWith(".sslcommerz.com"))
-      );
-    })();
-
-  if (!providerResponse.success || providerResponse.data.status !== "SUCCESS" || !validGatewayUrl) {
-    await Payment.updateOne(
-      { _id: payment._id, providerReference: transactionId, status: "pending" },
-      { $set: { status: "failed" } },
-    );
-    throw new AppError("Payment provider could not start checkout", HTTP_STATUS.BAD_GATEWAY);
-  }
-
-  const updatedPayment = await Payment.findOneAndUpdate(
-    { _id: payment._id, providerReference: transactionId, status: "pending" },
-    { $set: { redirectUrl: checkoutUrl } },
-    { new: true },
-  );
-  if (!updatedPayment) {
-    const latest = await Payment.findById(payment._id);
-    if (latest?.status === "paid") {
-      return { payment: serializePayment(latest), checkoutUrl };
+    if (!session.url) {
+      throw new AppError("Stripe did not return a checkout URL", HTTP_STATUS.BAD_GATEWAY);
     }
-    throw new AppError("Payment status changed during initiation", HTTP_STATUS.CONFLICT);
-  }
-  return { payment: serializePayment(updatedPayment), checkoutUrl };
-};
 
-export const processPaymentCallback = async (
-  transactionId: string,
-  valId?: string,
-): Promise<PaymentResponse> => {
-  const payment = await Payment.findOne({
-    provider: "sslcommerz",
-    providerReference: transactionId,
-  });
-  if (!payment) throw new AppError("Payment transaction not found", HTTP_STATUS.NOT_FOUND);
-  const order = await Order.findById(payment.order);
-  if (!order) throw new AppError("Order not found", HTTP_STATUS.NOT_FOUND);
-  return valId
-    ? applyVerifiedStatus(payment, order.total, valId, transactionId)
-    : serializePayment(payment);
+    const updated = await Payment.findOneAndUpdate(
+      { _id: payment._id, status: "pending" },
+      {
+        $set: {
+          provider: "stripe",
+          providerReference: session.id,
+          redirectUrl: session.url,
+          currency: "BDT",
+        },
+      },
+      { new: true },
+    );
+    if (!updated) throw new AppError("Payment changed during Stripe initialization", HTTP_STATUS.CONFLICT);
+    return { payment: serializePayment(updated), checkoutUrl: session.url };
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    await Payment.updateOne(
+      { _id: payment._id, status: "pending" },
+      { $set: { status: "failed", provider: "stripe" } },
+    );
+    const stripeMessage =
+      typeof error === "object" && error !== null && "message" in error
+        ? String(error.message)
+        : "Stripe checkout could not be started";
+    throw new AppError(
+      `Stripe could not start checkout. Your account may not support BDT or the Stripe configuration is invalid: ${stripeMessage}`,
+      HTTP_STATUS.BAD_GATEWAY,
+    );
+  }
 };
 
 export const verifyPayment = async (
   paymentId: Types.ObjectId,
   customerId: Types.ObjectId,
-  valId: string,
+  sessionId: string,
 ): Promise<PaymentResponse> => {
   const payment = await Payment.findOne({ _id: paymentId, customer: customerId });
   if (!payment) throw new AppError("Payment not found", HTTP_STATUS.NOT_FOUND);
-  if (!payment.providerReference || payment.provider !== "sslcommerz") {
-    throw new AppError("This payment cannot be verified online", HTTP_STATUS.BAD_REQUEST);
+  if (payment.provider !== "stripe" || payment.providerReference !== sessionId) {
+    throw new AppError("This payment cannot be verified with Stripe", HTTP_STATUS.BAD_REQUEST);
+  }
+  const stripe = stripeClient();
+  if (!stripe) throw new AppError("Stripe is unavailable", HTTP_STATUS.SERVICE_UNAVAILABLE);
+
+  let session: Stripe.Checkout.Session;
+  try {
+    session = await stripe.checkout.sessions.retrieve(sessionId);
+  } catch {
+    throw new AppError("Stripe session could not be retrieved", HTTP_STATUS.BAD_GATEWAY);
   }
   const order = await Order.findById(payment.order);
   if (!order) throw new AppError("Order not found", HTTP_STATUS.NOT_FOUND);
-  return applyVerifiedStatus(
-    payment,
-    order.total,
-    valId,
-    payment.providerReference,
+  if (
+    session.metadata?.orderId !== order._id.toString() ||
+    session.metadata?.paymentId !== payment._id.toString() ||
+    session.currency?.toUpperCase() !== "BDT" ||
+    Number(session.amount_total ?? 0) !== Math.round(order.total * 100)
+  ) {
+    throw new AppError("Stripe payment details do not match the order", HTTP_STATUS.CONFLICT);
+  }
+  if (session.payment_status !== "paid") {
+    if (session.status === "expired") {
+      await Payment.updateOne({ _id: payment._id }, { $set: { status: "cancelled" } });
+    }
+    return serializePayment(await Payment.findById(payment._id) as PaymentDocument);
+  }
+
+  const updated = await Payment.findOneAndUpdate(
+    { _id: payment._id, status: { $ne: "paid" } },
+    {
+      $set: {
+        status: "paid",
+        providerValidationId: typeof session.payment_intent === "string"
+          ? session.payment_intent
+          : session.payment_intent?.id,
+        paidAt: new Date(),
+      },
+    },
+    { new: true },
   );
+  return serializePayment(updated ?? payment);
+};
+
+export const processStripeWebhook = async (
+  rawBody: Buffer,
+  signature: string,
+): Promise<PaymentResponse[]> => {
+  const stripe = stripeClient();
+  if (!stripe || !env.STRIPE_WEBHOOK_SECRET) {
+    throw new AppError("Stripe webhook is not configured", HTTP_STATUS.SERVICE_UNAVAILABLE);
+  }
+  let event: Stripe.Event;
+  try {
+    event = stripe.webhooks.constructEvent(
+      rawBody,
+      signature,
+      env.STRIPE_WEBHOOK_SECRET,
+    );
+  } catch (error) {
+    throw new AppError(
+      error instanceof Error ? `Invalid Stripe webhook signature: ${error.message}` : "Invalid Stripe webhook signature",
+      HTTP_STATUS.BAD_REQUEST,
+    );
+  }
+
+  if (!["checkout.session.completed", "checkout.session.expired", "checkout.session.async_payment_failed"].includes(event.type)) {
+    return [];
+  }
+  const session = event.data.object as Stripe.Checkout.Session;
+  const paymentId = session.metadata?.paymentId;
+  const orderId = session.metadata?.orderId;
+  if (!paymentId || !orderId) return [];
+
+  const payment = await Payment.findById(paymentId);
+  if (!payment || payment.provider !== "stripe") return [];
+  const order = await Order.findById(orderId);
+  if (!order) throw new AppError("Order not found", HTTP_STATUS.NOT_FOUND);
+
+  if (
+    payment.providerReference !== session.id ||
+    session.currency?.toUpperCase() !== "BDT" ||
+    Number(session.amount_total ?? 0) !== Math.round(order.total * 100)
+  ) {
+    throw new AppError("Stripe webhook details do not match the order", HTTP_STATUS.CONFLICT);
+  }
+
+  let status: PaymentStatus;
+  if (event.type === "checkout.session.completed" && session.payment_status === "paid") {
+    status = "paid";
+  } else if (event.type === "checkout.session.expired") {
+    status = "cancelled";
+  } else {
+    status = "failed";
+  }
+
+  const updated = await Payment.findOneAndUpdate(
+    { _id: payment._id, status: { $ne: "paid" } },
+    {
+      $set: {
+        status,
+        ...(status === "paid"
+          ? {
+              paidAt: new Date(),
+              providerValidationId: typeof session.payment_intent === "string"
+                ? session.payment_intent
+                : session.payment_intent?.id,
+            }
+          : {}),
+      },
+    },
+    { new: true },
+  );
+  return updated ? [serializePayment(updated)] : [serializePayment(payment)];
 };
 
 const getPaymentPage = async (
@@ -361,10 +294,7 @@ const getPaymentPage = async (
   query: PaymentHistoryQuery,
 ): Promise<PaymentPagination> => {
   const [payments, totalPayments] = await Promise.all([
-    Payment.find(filter)
-      .sort({ createdAt: -1 })
-      .skip((query.page - 1) * query.pageSize)
-      .limit(query.pageSize),
+    Payment.find(filter).sort({ createdAt: -1 }).skip((query.page - 1) * query.pageSize).limit(query.pageSize),
     Payment.countDocuments(filter),
   ]);
   const totalPages = Math.ceil(totalPayments / query.pageSize);

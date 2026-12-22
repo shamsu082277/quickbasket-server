@@ -23,6 +23,10 @@ Set `MONGODB_URI` to a reachable MongoDB instance and replace `JWT_SECRET` with 
 | `CORS_ORIGIN` | `*` or a comma-separated allowlist |
 | `FRONTEND_URL` | Frontend origin used to return the browser from SSLCommerz callbacks; set this to the deployed QuickBasket client |
 | `GOOGLE_CLIENT_ID` | OAuth 2.0 Web client ID used to verify Google ID tokens |
+| `GOOGLE_CLIENT_SECRET` | Google credential secret used only by server-side OAuth flows; not required by the current ID-token flow |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Server-only Stripe credentials |
+| `STRIPE_PUBLISHABLE_KEY` | Optional publishable key for future client-side Stripe Elements integration |
+| `STRIPE_CURRENCY` | Use `bdt` only when your Stripe account supports BDT; do not silently convert BDT |
 | `DEFAULT_SHOP_SEARCH_RADIUS_KM`, `MAX_SHOP_SEARCH_RADIUS_KM` | Shop discovery radius limits |
 | `DELIVERY_TARGET_MINUTES`, `DELIVERY_AVERAGE_SPEED_KMH`, `DELIVERY_ROUTE_DISTANCE_FACTOR` | Configurable delivery eligibility estimate |
 | `DEFAULT_SHOP_PREPARATION_MINUTES`, `DELIVERY_PREPARATION_BUFFER_MINUTES` | Preparation-time estimate |

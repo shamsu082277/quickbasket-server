@@ -4,14 +4,14 @@ import { HTTP_STATUS } from "../../constants/http-status.js";
 import type { ApiResponse } from "../../interfaces/api-response.interface.js";
 import type { AuthenticatedUser } from "../../interfaces/authenticated-user.interface.js";
 import { AppError } from "../../utils/app-error.js";
-import { env } from "../../config/env.js";
 import {
   getAdminPaymentHistory,
   getCustomerPaymentHistory,
   getShopPaymentHistory,
   initiatePayment,
+  isStripeConfigured,
   isSslCommerzConfigured,
-  processPaymentCallback,
+  processStripeWebhook,
   verifyPayment,
   type PaymentPagination,
   type PaymentPage,
@@ -37,10 +37,10 @@ const parseId = (id: unknown): Types.ObjectId =>
   new Types.ObjectId(paymentIdSchema.parse(id));
 
 export const getPaymentMethodsController: RequestHandler = async (_req, res) => {
-  const response: ApiResponse<{ cashOnDelivery: true; sslCommerz: boolean }> = {
+  const response: ApiResponse<{ cashOnDelivery: true; sslCommerz: false; stripe: boolean }> = {
     status: "success",
     message: "Payment methods loaded",
-    data: { cashOnDelivery: true, sslCommerz: isSslCommerzConfigured() },
+    data: { cashOnDelivery: true, sslCommerz: false, stripe: isStripeConfigured() },
   };
   res.status(HTTP_STATUS.OK).json(response);
 };
@@ -60,23 +60,26 @@ export const initiatePaymentController: RequestHandler = async (req, res) => {
 };
 
 export const paymentCallbackController: RequestHandler = async (req, res) => {
-  const outcome = paymentCallbackOutcomeSchema.parse(req.params.outcome);
-  const { val_id: valId, tran_id: transactionId } = paymentCallbackSchema.parse(req.body);
-  const payment = await processPaymentCallback(transactionId, valId);
-  if (outcome !== "ipn" && env.FRONTEND_URL) {
-    const resultUrl = new URL("/checkout/payment-result", env.FRONTEND_URL);
-    resultUrl.searchParams.set("orderId", payment.orderId);
-    res.redirect(HTTP_STATUS.SEE_OTHER, resultUrl.toString());
-    return;
-  }
+  paymentCallbackOutcomeSchema.parse(req.params.outcome);
+  paymentCallbackSchema.parse(req.body);
   const response: ApiResponse<{ accepted: true; verified: boolean }> = {
     status: "success",
-    message: valId
-      ? "Payment callback verified with the provider"
-      : "Callback received; payment remains pending until provider verification",
-    data: { accepted: true, verified: payment.status !== "pending" },
+    message: "SSLCommerz callbacks are disabled. Stripe webhooks are handled separately.",
+    data: { accepted: true, verified: false },
   };
-  res.status(payment.status === "pending" ? HTTP_STATUS.ACCEPTED : HTTP_STATUS.OK).json(response);
+  res.status(HTTP_STATUS.GONE).json(response);
+};
+
+export const stripeWebhookController: RequestHandler = async (req, res) => {
+  const signature = req.header("stripe-signature");
+  if (!signature) {
+    throw new AppError("Missing Stripe signature", HTTP_STATUS.BAD_REQUEST);
+  }
+  if (!Buffer.isBuffer(req.body)) {
+    throw new AppError("Stripe webhook requires the raw request body", HTTP_STATUS.BAD_REQUEST);
+  }
+  await processStripeWebhook(req.body, signature);
+  res.status(HTTP_STATUS.OK).json({ received: true });
 };
 
 export const verifyPaymentController: RequestHandler = async (req, res) => {

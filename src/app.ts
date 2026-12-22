@@ -15,6 +15,7 @@ import paymentRouter from "./modules/payment/payment.route.js";
 import analyticsRouter from "./modules/analytics/analytics.route.js";
 import assistantRouter from "./modules/assistant/assistant.route.js";
 import categoryRouter from "./modules/category/category.route.js";
+import { stripeWebhookController } from "./modules/payment/payment.controller.js";
 
 const app = express();
 
@@ -23,6 +24,11 @@ const corsOrigin =
 
 app.use(requestLogger);
 app.use(cors({ origin: corsOrigin }));
+app.post(
+  "/api/payments/webhook",
+  express.raw({ type: "application/json", limit: "1mb" }),
+  stripeWebhookController,
+);
 app.use(express.json());
 
 app.use("/api/health", healthRouter);
