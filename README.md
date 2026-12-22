@@ -1,6 +1,6 @@
 # QuickBasket API
 
-QuickBasket is a Node.js, Express, TypeScript, and MongoDB API for hyperlocal grocery shops, catalogue and inventory management, carts, orders, SSLCommerz payments, analytics, and catalogue-grounded grocery recommendations.
+QuickBasket is a Node.js, Express, TypeScript, and MongoDB API for hyperlocal grocery shops, catalogue and inventory management, carts, orders, Stripe payments, analytics, and catalogue-grounded grocery recommendations.
 
 ## Run locally
 
@@ -21,7 +21,7 @@ Set `MONGODB_URI` to a reachable MongoDB instance and replace `JWT_SECRET` with 
 | `MONGODB_URI` | MongoDB connection string |
 | `JWT_SECRET`, `JWT_EXPIRES_IN_SECONDS` | Signed bearer-token authentication |
 | `CORS_ORIGIN` | `*` or a comma-separated allowlist |
-| `FRONTEND_URL` | Frontend origin used to return the browser from SSLCommerz callbacks; set this to the deployed QuickBasket client |
+| `FRONTEND_URL` | Frontend origin used for Stripe success/cancel returns and callback redirects |
 | `GOOGLE_CLIENT_ID` | OAuth 2.0 Web client ID used to verify Google ID tokens |
 | `GOOGLE_CLIENT_SECRET` | Google credential secret used only by server-side OAuth flows; not required by the current ID-token flow |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Server-only Stripe credentials |
@@ -32,14 +32,11 @@ Set `MONGODB_URI` to a reachable MongoDB instance and replace `JWT_SECRET` with 
 | `DEFAULT_SHOP_PREPARATION_MINUTES`, `DELIVERY_PREPARATION_BUFFER_MINUTES` | Preparation-time estimate |
 | `DELIVERY_BASE_FEE`, `DELIVERY_FEE_PER_KM` | Checkout delivery pricing |
 | `PAYMENT_CURRENCY` | Three-letter payment currency |
-| `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD` | SSLCommerz credentials; omit to disable online checkout |
-| `SSLCOMMERZ_BASE_URL` | SSLCommerz API base URL; defaults to its sandbox |
-| `SSLCOMMERZ_SUCCESS_URL`, `SSLCOMMERZ_FAIL_URL`, `SSLCOMMERZ_CANCEL_URL`, `SSLCOMMERZ_IPN_URL` | Public, reachable callback URLs mapped to `/api/payments/callback/{success,failure,cancel,ipn}` |
 | `LOW_STOCK_THRESHOLD` | Dashboard low-stock cutoff |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Optional server-side Gemini integration |
 | `GEMINI_REQUESTS_PER_MINUTE` | Per-customer assistant request limit |
 
-Use publicly reachable HTTPS callback URLs for payment testing; local callback URLs are not reachable by the provider. Set `FRONTEND_URL` to the deployed client so browser callbacks can return to the authenticated payment-result page. Keep all provider credentials server-side and out of source control.
+Set `FRONTEND_URL` to the local or deployed client URL. Configure a Stripe webhook endpoint at `/api/payments/webhook` and keep the webhook signing secret server-side.
 
 ## Authentication and access
 
@@ -63,7 +60,7 @@ Public manager registration creates a pending manager application and does not i
 
 ## Payments and analytics
 
-Online payments use SSLCommerz, rather than a second authentication/payment framework. Checkout creates a pending payment record; provider callback payloads alone do not mark it paid. Callback and customer verification requests are checked server-to-server against SSLCommerz for transaction ID, amount, and currency before payment status changes. A callback without a validation ID is acknowledged but leaves the payment pending. Cash on delivery remains pending until a separate payment-recording workflow exists. Payment history is role-scoped.
+Online payments use Stripe Checkout. Checkout creates a pending payment record; browser returns do not mark payment paid. Stripe Checkout and webhook events are verified server-side, including order, amount, currency, and payment status. BDT must be enabled by the Stripe account. If it is not supported, COD remains available. Webhook or provider verification failures do not create fake payment success.
 
 Dashboard amounts are based on stored orders and payments: `orderValue` includes all matching orders, `deliveredOrderValue` includes delivered orders, and `paidAmount` sums verified paid payment records. Low-stock counts are shop-scoped for managers and global for admins; they are `null` for customer dashboards.
 
@@ -77,18 +74,18 @@ Requests are limited per customer using MongoDB counters with a TTL index, so th
 
 MongoDB transactions are used when supported by the deployment. On standalone MongoDB, checkout uses compensating stock updates instead; a process crash between writes cannot be made fully atomic and may require operational reconciliation. Use a replica set for transaction-backed checkout guarantees.
 
-The automated tests cover focused validation and utility behavior. They do not replace integration testing with a configured MongoDB instance, SSLCommerz sandbox credentials, or Gemini API key.
+The automated tests cover focused validation and utility behavior. They do not replace integration testing with a configured MongoDB instance, Stripe Test Mode credentials, or Gemini API key.
 
 ## Demo data
 
-Run `npm run seed` with MongoDB configured. The script is idempotent and only creates missing demo users, categories, shops, and products. Existing demo records are retained; existing real users are not overwritten.
+Run `npm run seed` with MongoDB configured. The script is idempotent and creates 10 demo shops, 100 demo products, 18 demo accounts, 12 demo customer addresses, and 24 demo orders/payments. Existing demo records are retained; existing real users are not overwritten. Payment records marked `demo_seed` are not real Stripe payments.
 
 Development-only demo password: `QuickBasket@2026`
 
 Demo accounts use `*.demo@example.com` or `*.manager@example.com` / `*.customer@example.com` addresses:
 
 - Admin: `admin.demo@example.com`
-- Managers: `tanvir.manager@example.com`, `farzana.manager@example.com`, `mehedi.manager@example.com`
-- Customers: `shamima.customer@example.com`, `nayeem.customer@example.com`, `tasnim.customer@example.com`, `rafiul.customer@example.com`, `nabila.customer@example.com`, `sajid.customer@example.com`
+- Managers: `tanvir.manager@example.com`, `farzana.manager@example.com`, `mehedi.manager@example.com`, `sadika.manager@example.com`, `rafiq.manager@example.com`
+- Customers: `rahim.customer@example.com`, `karim.customer@example.com`, `nusrat.customer@example.com`, `sumaiya.customer@example.com`, `fatema.customer@example.com`, `arif.customer@example.com`, `sadia.customer@example.com`, `imran.customer@example.com`, `shamima.customer@example.com`, `nayeem.customer@example.com`, `tasnim.customer@example.com`, `rafiul.customer@example.com`
 
 These credentials are for local development only. Do not publish or reuse the demo password in production.

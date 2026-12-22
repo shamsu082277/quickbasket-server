@@ -55,7 +55,7 @@ export const productQuerySchema = z
     minPrice: priceSchema.optional(),
     maxPrice: priceSchema.optional(),
     availability: z.enum(["available", "unavailable", "all"]).default("available"),
-    sortBy: z.enum(["newest", "price_asc", "price_desc", "popularity"]).default("newest"),
+    sortBy: z.enum(["recommended", "newest", "price_asc", "price_desc", "name_asc", "name_desc", "popularity"]).default("recommended"),
     page: z.coerce.number().int().positive().default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(20),
   })

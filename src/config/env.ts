@@ -30,16 +30,6 @@ const envSchema = z
     DELIVERY_BASE_FEE: z.coerce.number().nonnegative().default(30),
     DELIVERY_FEE_PER_KM: z.coerce.number().nonnegative().default(5),
     PAYMENT_CURRENCY: z.string().regex(/^[A-Z]{3}$/).default("BDT"),
-    SSLCOMMERZ_STORE_ID: optionalNonEmptyString,
-    SSLCOMMERZ_STORE_PASSWORD: optionalNonEmptyString,
-    SSLCOMMERZ_BASE_URL: z
-      .string()
-      .url()
-      .default("https://sandbox.sslcommerz.com"),
-    SSLCOMMERZ_SUCCESS_URL: optionalUrl,
-    SSLCOMMERZ_FAIL_URL: optionalUrl,
-    SSLCOMMERZ_CANCEL_URL: optionalUrl,
-    SSLCOMMERZ_IPN_URL: optionalUrl,
     FRONTEND_URL: optionalUrl,
     LOW_STOCK_THRESHOLD: z.coerce.number().int().nonnegative().default(5),
     GEMINI_API_KEY: optionalNonEmptyString,

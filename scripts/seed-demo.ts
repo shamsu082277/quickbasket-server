@@ -142,7 +142,7 @@ const productImageUrls = [
   "https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b",
   "https://images.unsplash.com/photo-1587248720445-0d0c9c5eecf2",
   "https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5",
-  "https://images.unsplash.com/photo-1550583724-b2692b85b5fe",
+  "https://images.unsplash.com/photo-1563636619-e9143da7973b",
   "https://images.unsplash.com/photo-1587486913049-53fc88980cfc",
   "https://images.unsplash.com/photo-1604503468506-a8da13d82791",
   "https://images.unsplash.com/photo-1544943910-4c1dc44aab44",
@@ -222,7 +222,11 @@ async function run() {
       if (!category) throw new Error(`Missing category ${categorySlug}`);
       const name = copy === 0 ? englishName : `${englishName} Premium`;
       const existing = await Product.findOne({ name, shop: shop._id });
-      if (existing) continue;
+      if (existing) {
+        existing.image = `${productImageUrls[index % productImageUrls.length]}?auto=format&fit=crop&w=700&q=80`;
+        await existing.save();
+        continue;
+      }
       await Product.create({
         shop: shop._id,
         category: category._id,

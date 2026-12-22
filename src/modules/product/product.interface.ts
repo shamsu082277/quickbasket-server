@@ -14,7 +14,14 @@ export interface IProduct {
   salesCount: number;
 }
 
-export type ProductSort = "newest" | "price_asc" | "price_desc" | "popularity";
+export type ProductSort =
+  | "recommended"
+  | "newest"
+  | "price_asc"
+  | "price_desc"
+  | "name_asc"
+  | "name_desc"
+  | "popularity";
 export type ProductAvailabilityFilter = "available" | "unavailable" | "all";
 
 export interface ProductResponse extends Omit<IProduct, "shop" | "category"> {

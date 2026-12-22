@@ -10,7 +10,6 @@ import {
   getShopPaymentHistory,
   initiatePayment,
   isStripeConfigured,
-  isSslCommerzConfigured,
   processStripeWebhook,
   verifyPayment,
   type PaymentPagination,
@@ -18,8 +17,6 @@ import {
   type PaymentResponse,
 } from "./payment.service.js";
 import {
-  paymentCallbackOutcomeSchema,
-  paymentCallbackSchema,
   paymentHistoryQuerySchema,
   initiatePaymentSchema,
   paymentIdSchema,
@@ -37,10 +34,10 @@ const parseId = (id: unknown): Types.ObjectId =>
   new Types.ObjectId(paymentIdSchema.parse(id));
 
 export const getPaymentMethodsController: RequestHandler = async (_req, res) => {
-  const response: ApiResponse<{ cashOnDelivery: true; sslCommerz: false; stripe: boolean }> = {
+  const response: ApiResponse<{ cashOnDelivery: true; stripe: boolean }> = {
     status: "success",
     message: "Payment methods loaded",
-    data: { cashOnDelivery: true, sslCommerz: false, stripe: isStripeConfigured() },
+    data: { cashOnDelivery: true, stripe: isStripeConfigured() },
   };
   res.status(HTTP_STATUS.OK).json(response);
 };
@@ -59,16 +56,6 @@ export const initiatePaymentController: RequestHandler = async (req, res) => {
   res.status(HTTP_STATUS.OK).json(response);
 };
 
-export const paymentCallbackController: RequestHandler = async (req, res) => {
-  paymentCallbackOutcomeSchema.parse(req.params.outcome);
-  paymentCallbackSchema.parse(req.body);
-  const response: ApiResponse<{ accepted: true; verified: boolean }> = {
-    status: "success",
-    message: "SSLCommerz callbacks are disabled. Stripe webhooks are handled separately.",
-    data: { accepted: true, verified: false },
-  };
-  res.status(HTTP_STATUS.GONE).json(response);
-};
 
 export const stripeWebhookController: RequestHandler = async (req, res) => {
   const signature = req.header("stripe-signature");

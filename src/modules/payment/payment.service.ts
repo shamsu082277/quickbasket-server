@@ -1,6 +1,5 @@
 import Stripe from "stripe";
 import { Types, type HydratedDocument } from "mongoose";
-import { z } from "zod";
 import { env } from "../../config/env.js";
 import { HTTP_STATUS } from "../../constants/http-status.js";
 import type { AuthenticatedUser } from "../../interfaces/authenticated-user.interface.js";
@@ -64,7 +63,6 @@ export const isStripeConfigured = (): boolean =>
       env.FRONTEND_URL,
   );
 
-export const isSslCommerzConfigured = (): boolean => false;
 
 export const initiatePayment = async (
   orderId: Types.ObjectId,

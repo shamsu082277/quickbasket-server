@@ -168,6 +168,12 @@ const sortStage = (sortBy: ProductSort): PipelineStage.Sort["$sort"] => {
       return { price: -1, _id: 1 };
     case "popularity":
       return { salesCount: -1, createdAt: -1, _id: 1 };
+    case "name_asc":
+      return { name: 1, _id: 1 };
+    case "name_desc":
+      return { name: -1, _id: 1 };
+    case "recommended":
+      return { salesCount: -1, createdAt: -1, _id: 1 };
     default:
       return { createdAt: -1, _id: 1 };
   }
