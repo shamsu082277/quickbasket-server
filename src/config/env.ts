@@ -46,6 +46,7 @@ const envSchema = z
     GEMINI_MODEL: z.string().min(1).default("gemini-2.5-flash"),
     GEMINI_REQUESTS_PER_MINUTE: z.coerce.number().int().positive().default(10),
     CORS_ORIGIN: z.string().default("*"),
+    GOOGLE_CLIENT_ID: optionalNonEmptyString,
   })
   .refine(
     (settings) =>

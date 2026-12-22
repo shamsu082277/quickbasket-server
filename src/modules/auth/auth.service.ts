@@ -9,6 +9,50 @@ import { User } from "../user/user.model.js";
 import type { IUser, UserRole, UserStatus } from "../user/user.interface.js";
 import type { LoginInput, RegisterInput, UpdateProfileInput } from "./auth.validation.js";
 
+interface GoogleTokenPayload {
+  aud: string;
+  sub: string;
+  email?: string;
+  email_verified?: string | boolean;
+  name?: string;
+  exp: string;
+  iss: string;
+}
+
+const verifyGoogleCredential = async (credential: string): Promise<GoogleTokenPayload> => {
+  if (!env.GOOGLE_CLIENT_ID) {
+    throw new AppError("Google login is not configured", HTTP_STATUS.SERVICE_UNAVAILABLE);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`, {
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    throw new AppError("Google authentication is unavailable", HTTP_STATUS.BAD_GATEWAY);
+  }
+  if (!response.ok) {
+    throw new AppError("Invalid Google credential", HTTP_STATUS.UNAUTHORIZED);
+  }
+
+  const payload = await response.json() as GoogleTokenPayload;
+  const emailVerified =
+    payload.email_verified === true || payload.email_verified === "true";
+  if (
+    payload.aud !== env.GOOGLE_CLIENT_ID ||
+    !payload.sub ||
+    !payload.email ||
+    !emailVerified ||
+    !["accounts.google.com", "https://accounts.google.com"].includes(payload.iss) ||
+    !Number.isFinite(Number(payload.exp)) ||
+    Number(payload.exp) * 1000 <= Date.now()
+  ) {
+    throw new AppError("Google credential verification failed", HTTP_STATUS.UNAUTHORIZED);
+  }
+  return payload;
+};
+
 export interface PublicUser {
   id: string;
   name: string;
@@ -69,6 +113,43 @@ export const login = async (input: LoginInput): Promise<AuthResult> => {
   }
   if (user.accountStatus !== "active") {
     throw new AppError("Account is not active", HTTP_STATUS.FORBIDDEN);
+  }
+
+  return { user: toPublicUser(user), accessToken: issueAccessToken(user) };
+};
+
+export const googleLogin = async (credential: string): Promise<AuthResult> => {
+  const payload = await verifyGoogleCredential(credential);
+  const email = payload.email!.trim().toLowerCase();
+
+  let user = await User.findOne({
+    authProvider: "google",
+    authProviderId: payload.sub,
+  });
+
+  if (!user) {
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      throw new AppError(
+        "An account already exists with this email. Sign in with your existing account.",
+        HTTP_STATUS.CONFLICT,
+      );
+    }
+    user = await User.create({
+      name: payload.name?.trim() || email.split("@")[0] || "Google Customer",
+      email,
+      authProvider: "google",
+      authProviderId: payload.sub,
+      role: "customer",
+      accountStatus: "active",
+    });
+  }
+
+  if (user.accountStatus !== "active") {
+    throw new AppError("Account is not active", HTTP_STATUS.FORBIDDEN);
+  }
+  if (user.role !== "customer") {
+    throw new AppError("Google sign-in is permitted only for customer accounts", HTTP_STATUS.FORBIDDEN);
   }
 
   return { user: toPublicUser(user), accessToken: issueAccessToken(user) };

@@ -9,6 +9,7 @@ import {
   logoutController,
   approveManagerController,
   registerController,
+  googleLoginController,
   updateCurrentUserController,
 } from "./auth.controller.js";
 
@@ -16,6 +17,7 @@ const authRouter = Router();
 
 authRouter.post("/register", registerController);
 authRouter.post("/login", loginController);
+authRouter.post("/google", googleLoginController);
 authRouter.post("/logout", authenticate, logoutController);
 authRouter.get("/me", authenticate, getCurrentUserController);
 authRouter.patch("/me", authenticate, updateCurrentUserController);

@@ -40,6 +40,12 @@ export const updateProfileSchema = z
     message: "Provide at least one profile field to update",
   });
 
+export const googleLoginSchema = z
+  .object({
+    credential: z.string().trim().min(1).max(5000),
+  })
+  .strict();
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

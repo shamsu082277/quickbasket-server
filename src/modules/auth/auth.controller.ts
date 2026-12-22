@@ -12,6 +12,7 @@ import {
   login,
   logout,
   register,
+  googleLogin,
   updateProfile,
   type AuthResult,
   type PublicUser,
@@ -19,6 +20,7 @@ import {
 import {
   loginSchema,
   registerSchema,
+  googleLoginSchema,
   updateProfileSchema,
 } from "./auth.validation.js";
 
@@ -45,6 +47,12 @@ export const loginController: RequestHandler = async (req, res) => {
   const input = loginSchema.parse(req.body);
   const result = await login(input);
   res.status(HTTP_STATUS.OK).json(authResponse("Login successful", result));
+};
+
+export const googleLoginController: RequestHandler = async (req, res) => {
+  const { credential } = googleLoginSchema.parse(req.body);
+  const result = await googleLogin(credential);
+  res.status(HTTP_STATUS.OK).json(authResponse("Google login successful", result));
 };
 
 export const logoutController: RequestHandler = async (req, res) => {

@@ -22,6 +22,7 @@ Set `MONGODB_URI` to a reachable MongoDB instance and replace `JWT_SECRET` with 
 | `JWT_SECRET`, `JWT_EXPIRES_IN_SECONDS` | Signed bearer-token authentication |
 | `CORS_ORIGIN` | `*` or a comma-separated allowlist |
 | `FRONTEND_URL` | Frontend origin used to return the browser from SSLCommerz callbacks; set this to the deployed QuickBasket client |
+| `GOOGLE_CLIENT_ID` | OAuth 2.0 Web client ID used to verify Google ID tokens |
 | `DEFAULT_SHOP_SEARCH_RADIUS_KM`, `MAX_SHOP_SEARCH_RADIUS_KM` | Shop discovery radius limits |
 | `DELIVERY_TARGET_MINUTES`, `DELIVERY_AVERAGE_SPEED_KMH`, `DELIVERY_ROUTE_DISTANCE_FACTOR` | Configurable delivery eligibility estimate |
 | `DEFAULT_SHOP_PREPARATION_MINUTES`, `DELIVERY_PREPARATION_BUFFER_MINUTES` | Preparation-time estimate |
@@ -45,6 +46,7 @@ Public manager registration creates a pending manager application and does not i
 ## API areas
 
 - `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PATCH /api/auth/me`
+- `POST /api/auth/google` verifies a Google ID credential and signs in or creates a customer account
 - `GET /api/shops/nearby`, `GET /api/shops/:shopId`; shop creation and management endpoints require appropriate roles.
 - `GET /api/shops/mine` returns the authenticated manager's shops; `GET /api/shops/admin` is admin-only. Shop discovery is bounded by the configured radius and returns alternatives when none meet the delivery target.
 - Categories: `GET /api/categories` (optionally filtered by `shopId`); category creation, updates, and deactivation are admin-only.
@@ -72,3 +74,17 @@ Requests are limited per customer using MongoDB counters with a TTL index, so th
 MongoDB transactions are used when supported by the deployment. On standalone MongoDB, checkout uses compensating stock updates instead; a process crash between writes cannot be made fully atomic and may require operational reconciliation. Use a replica set for transaction-backed checkout guarantees.
 
 The automated tests cover focused validation and utility behavior. They do not replace integration testing with a configured MongoDB instance, SSLCommerz sandbox credentials, or Gemini API key.
+
+## Demo data
+
+Run `npm run seed` with MongoDB configured. The script is idempotent and only creates missing demo users, categories, shops, and products. Existing demo records are retained; existing real users are not overwritten.
+
+Development-only demo password: `QuickBasket@2026`
+
+Demo accounts use `*.demo@example.com` or `*.manager@example.com` / `*.customer@example.com` addresses:
+
+- Admin: `admin.demo@example.com`
+- Managers: `tanvir.manager@example.com`, `farzana.manager@example.com`, `mehedi.manager@example.com`
+- Customers: `shamima.customer@example.com`, `nayeem.customer@example.com`, `tasnim.customer@example.com`, `rafiul.customer@example.com`, `nabila.customer@example.com`, `sajid.customer@example.com`
+
+These credentials are for local development only. Do not publish or reuse the demo password in production.
