@@ -20,6 +20,7 @@ export interface OpeningHours {
 
 export interface IShop {
   name: string;
+  image?: string;
   manager: Types.ObjectId;
   description?: string;
   address: string;

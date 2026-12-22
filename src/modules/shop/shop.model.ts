@@ -25,6 +25,7 @@ openingHoursSchema.pre("validate", function () {
 const shopSchema = new Schema<IShop>(
   {
     name: { type: String, required: true, trim: true, minlength: 2, maxlength: 150 },
+    image: { type: String, trim: true, maxlength: 2048 },
     manager: { type: Schema.Types.ObjectId, ref: "User", required: true },
     description: { type: String, trim: true, maxlength: 2000 },
     address: { type: String, required: true, trim: true, maxlength: 500 },

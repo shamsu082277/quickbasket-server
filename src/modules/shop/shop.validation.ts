@@ -42,6 +42,7 @@ const openingHoursSchema = z
 
 const shopFields = {
   name: z.string().trim().min(2).max(150),
+  image: z.string().url().max(2048).optional(),
   description: z.string().trim().max(2000).optional(),
   address: z.string().trim().min(1).max(500),
   city: z.string().trim().max(100).optional(),

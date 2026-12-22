@@ -32,6 +32,7 @@ interface NearbyShopRecord extends ShopRecord {
 const serializeShop = (shop: ShopRecord): ShopResponse => ({
   id: shop._id.toString(),
   name: shop.name,
+  ...(shop.image !== undefined ? { image: shop.image } : {}),
   ...(shop.description !== undefined ? { description: shop.description } : {}),
   address: shop.address,
   ...(shop.city !== undefined ? { city: shop.city } : {}),
@@ -96,6 +97,7 @@ export const createShop = async (
 
   const shop = await Shop.create({
     name: input.name,
+    ...(input.image !== undefined ? { image: input.image } : {}),
     ...(input.description !== undefined ? { description: input.description } : {}),
     address: input.address,
     ...(input.city !== undefined ? { city: input.city } : {}),
