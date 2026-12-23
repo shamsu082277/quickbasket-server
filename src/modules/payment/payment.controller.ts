@@ -95,8 +95,6 @@ export const getPaymentStatusForOrderController: RequestHandler = async (req, re
   };
   res.status(HTTP_STATUS.OK).json(response);
 };
-  res.status(HTTP_STATUS.OK).json(response);
-};
 
 export const getCustomerPaymentHistoryController: RequestHandler = async (req, res) => {
   const payments = await getCustomerPaymentHistory(
