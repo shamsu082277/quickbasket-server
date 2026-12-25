@@ -93,7 +93,11 @@ const buildDashboard = async (
             cancelledOrderCount: {
               $sum: { $cond: [{ $eq: ["$status", "cancelled"] }, 1, 0] },
             },
-            orderValue: { $sum: "$total" },
+            orderValue: {
+              $sum: {
+                $cond: [{ $ne: ["$status", "cancelled"] }, "$total", 0],
+              },
+            },
             deliveredOrderValue: {
               $sum: {
                 $cond: [{ $eq: ["$status", "delivered"] }, "$total", 0],

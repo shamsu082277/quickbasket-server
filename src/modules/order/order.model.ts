@@ -48,6 +48,12 @@ const orderSchema = new Schema<IOrder>(
       enum: ["cash_on_delivery", "card", "mobile_banking", "wallet", "other"],
       required: true,
     },
+    paymentStatus: {
+      type: String,
+      enum: ["pending", "paid", "failed", "cancelled", "refunded"],
+      default: "pending",
+      required: true,
+    },
     items: {
       type: [orderItemSchema],
       required: true,

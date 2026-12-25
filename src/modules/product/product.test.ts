@@ -47,7 +47,7 @@ test("product queries validate range and supply bounded pagination defaults", ()
       availability: query.availability,
       sortBy: query.sortBy,
     },
-    { page: 1, pageSize: 20, availability: "available", sortBy: "newest" },
+    { page: 1, pageSize: 20, availability: "available", sortBy: "recommended" },
   );
   assert.equal(productQuerySchema.safeParse({ minPrice: 8, maxPrice: 2 }).success, false);
 });

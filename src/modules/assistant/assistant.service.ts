@@ -53,8 +53,9 @@ const generateRecommendation = async (
     throw new AppError("Grocery assistant is not configured", HTTP_STATUS.SERVICE_UNAVAILABLE);
   }
 
-  const catalog = products.map((product) => ({
-    id: product.id,
+  // const catalog = products.map((product) => ({
+  const catalog = products.slice(0,5).map((product) => ({
+  id: product.id,
     name: product.name,
     description: product.description ?? "",
     price: product.discountedPrice ?? product.price,
@@ -71,6 +72,15 @@ const generateRecommendation = async (
     "Return concise, friendly grocery advice as JSON matching the provided response schema.",
     "If the catalogue does not fit the request, say so and ask one useful follow-up question; return no product IDs.",
   ].join(" ");
+
+  console.log("Gemini request diagnostics:", {
+  model: env.GEMINI_MODEL,
+  productCount: catalog.length,
+  estimatedPayloadSize: Buffer.byteLength(
+    JSON.stringify({ customerRequest, catalogue: catalog }),
+    "utf8"
+  ),
+});
 
   let response: Response;
   try {
@@ -89,30 +99,57 @@ const generateRecommendation = async (
             parts: [{ text: JSON.stringify({ customerRequest, catalogue: catalog }) }],
           }],
           generationConfig: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: "OBJECT",
-              properties: {
-                message: { type: "STRING" },
-                recommendedProductIds: {
-                  type: "ARRAY",
-                  items: { type: "STRING" },
-                },
-              },
-              required: ["message", "recommendedProductIds"],
-            },
-          },
+  thinkingConfig: {
+    thinkingLevel: "MINIMAL",
+  },
+  maxOutputTokens: 512,
+  responseMimeType: "application/json",
+  responseSchema: {
+    type: "OBJECT",
+    properties: {
+      message: {
+        type: "STRING",
+      },
+      recommendedProductIds: {
+        type: "ARRAY",
+        items: {
+          type: "STRING",
+        },
+      },
+    },
+    required: ["message", "recommendedProductIds"],
+  },
+},
         }),
-        signal: AbortSignal.timeout(10_000),
+        signal: AbortSignal.timeout(60_000),
       },
     );
-  } catch {
-    throw new AppError("Grocery assistant is temporarily unavailable", HTTP_STATUS.SERVICE_UNAVAILABLE);
-  }
+  } catch (error) {
+  console.error("Gemini connection error:", {
+    name: error instanceof Error ? error.name : "Unknown",
+    message: error instanceof Error ? error.message : String(error),
+  });
+
+  throw new AppError(
+    "Grocery assistant is temporarily unavailable",
+    HTTP_STATUS.SERVICE_UNAVAILABLE
+  );
+}
 
   if (!response.ok) {
-    throw new AppError("Grocery assistant provider request failed", HTTP_STATUS.BAD_GATEWAY);
-  }
+  const errorDetails = await response.text();
+
+  console.error("Gemini API Error:", {
+    status: response.status,
+    statusText: response.statusText,
+    details: errorDetails,
+  });
+
+  throw new AppError(
+    "Grocery assistant provider request failed",
+    HTTP_STATUS.BAD_GATEWAY
+  );
+}
 
   let responseBody: unknown;
   try {

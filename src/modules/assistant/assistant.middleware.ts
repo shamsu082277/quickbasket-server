@@ -28,7 +28,7 @@ export const rateLimitAssistant: RequestHandler = async (req, _res, next) => {
           expiresAt: new Date(windowStart.getTime() + 2 * 60_000),
         },
       },
-      { new: true, upsert: true },
+      { returnDocument: "after", upsert: true },
     ).select("count");
 
   let requestCount: number;

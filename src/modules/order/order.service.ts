@@ -15,7 +15,6 @@ import { Order } from "./order.model.js";
 import type { IOrder, OrderResponse, OrderStatus } from "./order.interface.js";
 import type { CheckoutInput, OrderListQuery } from "./order.validation.js";
 import { AppError } from "../../utils/app-error.js";
-import { distanceBetweenPointsKm } from "../../utils/distance.js";
 
 type OrderDocument = HydratedDocument<IOrder>;
 type PaymentDocument = HydratedDocument<IPayment>;
@@ -61,10 +60,17 @@ const isDuplicateKey = (error: unknown): boolean =>
   "code" in error &&
   error.code === 11000;
 
-const serializeOrder = (order: OrderDocument): OrderResponse => {
+const serializeOrder = (
+  order: OrderDocument,
+  paymentStatusOverride?: PaymentStatus,
+): OrderResponse => {
   if (!order.createdAt) {
     throw new AppError("Order timestamp is unavailable", HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
+  const resolvedPaymentStatus: PaymentStatus =
+    paymentStatusOverride ??
+    order.paymentStatus ??
+    (order.status === "cancelled" ? "cancelled" : "pending");
   return {
     id: order._id.toString(),
     orderNumber: order.orderNumber,
@@ -89,6 +95,7 @@ const serializeOrder = (order: OrderDocument): OrderResponse => {
         : {}),
     },
     paymentMethod: order.paymentMethod,
+    paymentStatus: resolvedPaymentStatus,
     items: order.items.map((item) => ({
       productId: item.product.toString(),
       name: item.name,
@@ -216,11 +223,7 @@ const checkoutInDatabase = async (
     );
   }
 
-  const distanceKm = distanceBetweenPointsKm(shop.location, address.location);
-  const deliveryFee = Math.round(
-    env.DELIVERY_BASE_FEE +
-      distanceKm * env.DELIVERY_ROUTE_DISTANCE_FACTOR * env.DELIVERY_FEE_PER_KM,
-  );
+  const deliveryFee = env.DELIVERY_FIXED_FEE;
   const total = discountedSubtotal + deliveryFee;
   const deliveryAddress: AddressSnapshot = {
     recipientName: address.recipientName,
@@ -259,6 +262,7 @@ const checkoutInDatabase = async (
     contactNumber: input.contactNumber,
     deliveryAddress,
     paymentMethod: input.paymentMethod,
+    paymentStatus: "pending",
     items: orderItems,
     subtotal,
     deliveryFee,
@@ -418,9 +422,19 @@ const getPage = async (
       .limit(query.pageSize),
     Order.countDocuments(filter),
   ]);
+  const orderIds = orders.map((order) => order._id);
+  const payments =
+    orderIds.length > 0
+      ? await Payment.find({ order: { $in: orderIds } }).select("order status").lean()
+      : [];
+  const paymentStatusByOrderId = new Map(
+    payments.map((payment) => [payment.order.toString(), payment.status]),
+  );
   const totalPages = Math.ceil(totalOrders / query.pageSize);
   return {
-    orders: orders.map(serializeOrder),
+    orders: orders.map((order) =>
+      serializeOrder(order, paymentStatusByOrderId.get(order._id.toString())),
+    ),
     pagination: {
       currentPage: query.page,
       totalPages,
@@ -479,7 +493,8 @@ export const getOrder = async (
   if (!order || !(await canAccessOrder(order, user))) {
     throw new AppError("Order not found", HTTP_STATUS.NOT_FOUND);
   }
-  return serializeOrder(order);
+  const payment = await Payment.findOne({ order: order._id }).select("status").lean();
+  return serializeOrder(order, payment?.status);
 };
 
 const validNextStatuses: Record<OrderStatus, OrderStatus[]> = {
@@ -535,7 +550,7 @@ const validateCancellation = async (
     throw new AppError("This order can no longer be cancelled", HTTP_STATUS.CONFLICT);
   }
   const payment = await Payment.findOne({ order: order._id });
-  if (payment?.status === "paid") {
+  if (payment?.status === "paid" || order.paymentStatus === "paid") {
     throw new AppError("Paid orders require a completed refund before cancellation", HTTP_STATUS.CONFLICT);
   }
 };
@@ -560,7 +575,7 @@ const cancelWithTransaction = async (
       }
 
       const payment = await Payment.findOne({ order: order._id }).session(session);
-      if (payment?.status === "paid") {
+      if (payment?.status === "paid" || order.paymentStatus === "paid") {
         throw new AppError("Paid orders require a completed refund before cancellation", HTTP_STATUS.CONFLICT);
       }
 
@@ -577,14 +592,21 @@ const cancelWithTransaction = async (
         }
       }
       order.status = "cancelled";
+      order.paymentStatus = "cancelled";
       order.inventoryRestored = order.inventoryDeducted;
       order.inventoryDeducted = false;
       await order.save({ session });
-      if (payment?.status === "pending") {
+      if (payment && (payment.status === "pending" || payment.status === "failed")) {
         payment.status = "cancelled";
+        for (const attempt of payment.attempts ?? []) {
+          if (attempt.status === "pending") {
+            attempt.status = "cancelled";
+            attempt.updatedAt = new Date();
+          }
+        }
         await payment.save({ session });
       }
-      return serializeOrder(order);
+      return serializeOrder(order, payment?.status ?? "cancelled");
     });
     if (!result) throw new AppError("Cancellation did not complete", HTTP_STATUS.INTERNAL_SERVER_ERROR);
     return result;
@@ -602,6 +624,7 @@ const cancelWithoutTransaction = async (
   await validateCancellation(order, user);
 
   const previousStatus = order.status;
+  const previousPaymentStatus = order.paymentStatus ?? "pending";
   const inventoryDeducted = order.inventoryDeducted;
   const claimed = await Order.findOneAndUpdate(
     {
@@ -612,6 +635,7 @@ const cancelWithoutTransaction = async (
     {
       $set: {
         status: "cancelled",
+        paymentStatus: "cancelled",
         inventoryDeducted: false,
         inventoryRestored: inventoryDeducted,
       },
@@ -641,9 +665,9 @@ const cancelWithoutTransaction = async (
     if (payment?.status === "paid") {
       throw new AppError("Paid orders require a completed refund before cancellation", HTTP_STATUS.CONFLICT);
     }
-    if (payment?.status === "pending") {
+    if (payment && (payment.status === "pending" || payment.status === "failed")) {
       const paymentResult = await Payment.updateOne(
-        { _id: payment._id, status: "pending" },
+        { _id: payment._id, status: { $in: ["pending", "failed"] } },
         { $set: { status: "cancelled" } },
       );
       paymentUpdated = paymentResult.modifiedCount === 1;
@@ -657,7 +681,7 @@ const cancelWithoutTransaction = async (
         }
       }
     }
-    return serializeOrder(claimed);
+    return serializeOrder(claimed, "cancelled");
   } catch (error) {
     const failures: unknown[] = [];
     for (const item of restoredItems.reverse()) {
@@ -676,6 +700,7 @@ const cancelWithoutTransaction = async (
         {
           $set: {
             status: previousStatus,
+            paymentStatus: previousPaymentStatus,
             inventoryDeducted,
             inventoryRestored: false,
           },

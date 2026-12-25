@@ -28,7 +28,7 @@ Set `MONGODB_URI` to a reachable MongoDB instance and replace `JWT_SECRET` with 
 | `STRIPE_PUBLISHABLE_KEY` | Optional publishable key for future client-side Stripe Elements integration |
 | `STRIPE_CURRENCY` | Use `bdt` only when your Stripe account supports BDT; do not silently convert BDT |
 | `DEFAULT_SHOP_SEARCH_RADIUS_KM`, `MAX_SHOP_SEARCH_RADIUS_KM` | Shop discovery radius limits |
-| `DELIVERY_TARGET_MINUTES`, `DELIVERY_AVERAGE_SPEED_KMH`, `DELIVERY_ROUTE_DISTANCE_FACTOR` | Configurable delivery eligibility estimate |
+| `DELIVERY_TARGET_MINUTES`, `DELIVERY_AVERAGE_SPEED_KMH`, `DELIVERY_ROUTE_DISTANCE_FACTOR` | Delivery eligibility estimate; target defaults to and cannot exceed 30 minutes |
 | `DEFAULT_SHOP_PREPARATION_MINUTES`, `DELIVERY_PREPARATION_BUFFER_MINUTES` | Preparation-time estimate |
 | `DELIVERY_BASE_FEE`, `DELIVERY_FEE_PER_KM` | Checkout delivery pricing |
 | `PAYMENT_CURRENCY` | Three-letter payment currency |

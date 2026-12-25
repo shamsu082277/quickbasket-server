@@ -5,6 +5,7 @@ import type { ApiResponse } from "../../interfaces/api-response.interface.js";
 import type { AuthenticatedUser } from "../../interfaces/authenticated-user.interface.js";
 import { AppError } from "../../utils/app-error.js";
 import {
+  cancelPaymentAttempt,
   getAdminPaymentHistory,
   getCustomerPaymentHistory,
   getShopPaymentHistory,
@@ -91,6 +92,17 @@ export const getPaymentStatusForOrderController: RequestHandler = async (req, re
   const response: ApiResponse<PaymentResponse> = {
     status: "success",
     message: "Payment status loaded",
+    data: payment,
+  };
+  res.status(HTTP_STATUS.OK).json(response);
+};
+
+export const cancelPaymentAttemptController: RequestHandler = async (req, res) => {
+  const orderId = new Types.ObjectId(paymentIdSchema.parse(req.params.orderId));
+  const payment = await cancelPaymentAttempt(orderId, authenticatedUser(req)._id);
+  const response: ApiResponse<PaymentResponse> = {
+    status: "success",
+    message: "Payment attempt cancelled",
     data: payment,
   };
   res.status(HTTP_STATUS.OK).json(response);

@@ -18,6 +18,7 @@ export const paymentCallbackOutcomeSchema = z.enum(["success", "failure", "cance
 export const paymentIdSchema = objectIdSchema;
 export const paymentHistoryQuerySchema = z
   .object({
+    status: z.enum(["pending", "paid", "failed", "cancelled", "refunded"]).optional(),
     page: z.coerce.number().int().positive().default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(20),
   })

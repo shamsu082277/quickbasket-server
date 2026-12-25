@@ -3,6 +3,7 @@ import { authenticate } from "../../middlewares/authenticate.js";
 import { requireShopAccess } from "../../middlewares/authorize-resource.js";
 import { requireAdmin, requireRoles } from "../../middlewares/authorize.js";
 import {
+  cancelPaymentAttemptController,
   getAdminPaymentHistoryController,
   getCustomerPaymentHistoryController,
   getShopPaymentHistoryController,
@@ -26,6 +27,12 @@ paymentRouter.post(
   authenticate,
   requireRoles("customer"),
   initiatePaymentController,
+);
+paymentRouter.post(
+  "/orders/:orderId/cancel",
+  authenticate,
+  requireRoles("customer"),
+  cancelPaymentAttemptController,
 );
 paymentRouter.post(
   "/:paymentId/verify",

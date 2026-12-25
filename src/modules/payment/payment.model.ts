@@ -1,5 +1,25 @@
 import { Schema, model } from "mongoose";
-import type { IPayment } from "./payment.interface.js";
+import type { IPayment, PaymentAttempt } from "./payment.interface.js";
+
+const paymentAttemptSchema = new Schema<PaymentAttempt>(
+  {
+    attemptNumber: { type: Number, required: true, min: 1 },
+    provider: { type: String, required: true, trim: true, maxlength: 100 },
+    sessionId: { type: String, required: true, trim: true, maxlength: 200 },
+    paymentIntentId: { type: String, trim: true, maxlength: 200 },
+    checkoutUrl: { type: String, trim: true, maxlength: 2048 },
+    status: {
+      type: String,
+      enum: ["pending", "paid", "failed", "cancelled", "refunded"],
+      default: "pending",
+      required: true,
+    },
+    failureReason: { type: String, trim: true, maxlength: 500 },
+    createdAt: { type: Date, default: () => new Date(), required: true },
+    updatedAt: { type: Date, default: () => new Date(), required: true },
+  },
+  { _id: false },
+);
 
 const paymentSchema = new Schema<IPayment>(
   {
@@ -30,6 +50,8 @@ const paymentSchema = new Schema<IPayment>(
     providerReference: { type: String, trim: true, maxlength: 200 },
     providerValidationId: { type: String, trim: true, maxlength: 200 },
     redirectUrl: { type: String, trim: true, maxlength: 2048 },
+    attempts: { type: [paymentAttemptSchema], default: [] },
+    processedWebhookEvents: { type: [String], default: [] },
     paidAt: { type: Date },
   },
   { timestamps: true },
@@ -38,6 +60,7 @@ const paymentSchema = new Schema<IPayment>(
 paymentSchema.index({ order: 1 }, { unique: true });
 paymentSchema.index({ customer: 1, createdAt: -1 });
 paymentSchema.index({ shop: 1, status: 1, createdAt: -1 });
+paymentSchema.index({ status: 1, createdAt: -1 });
 paymentSchema.index(
   { provider: 1, providerReference: 1 },
   {
@@ -45,5 +68,7 @@ paymentSchema.index(
     partialFilterExpression: { providerReference: { $exists: true } },
   },
 );
+paymentSchema.index({ "attempts.sessionId": 1 });
+paymentSchema.index({ providerValidationId: 1 });
 
 export const Payment = model<IPayment>("Payment", paymentSchema);

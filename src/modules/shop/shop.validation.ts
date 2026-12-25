@@ -101,7 +101,6 @@ export const nearbyShopsSchema = z
     radiusKm: z.coerce
       .number()
       .positive()
-      .max(env.MAX_SHOP_SEARCH_RADIUS_KM)
       .default(env.DEFAULT_SHOP_SEARCH_RADIUS_KM),
     categoryId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
     availability: z

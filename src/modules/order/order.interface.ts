@@ -1,6 +1,6 @@
 import type { Types } from "mongoose";
 import type { AddressSnapshot } from "../address/address.interface.js";
-import type { PaymentMethod } from "../payment/payment.interface.js";
+import type { PaymentMethod, PaymentStatus } from "../payment/payment.interface.js";
 
 export type OrderStatus =
   | "pending"
@@ -29,6 +29,7 @@ export interface IOrder {
   contactNumber: string;
   deliveryAddress: AddressSnapshot;
   paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
   items: OrderItem[];
   subtotal: number;
   deliveryFee: number;
@@ -49,6 +50,7 @@ export interface OrderResponse {
   contactNumber: string;
   deliveryAddress: AddressSnapshot;
   paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
   items: Array<{
     productId: string;
     name: string;
