@@ -27,7 +27,6 @@ Set `MONGODB_URI` to a reachable MongoDB instance and replace `JWT_SECRET` with 
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Server-only Stripe credentials |
 | `STRIPE_PUBLISHABLE_KEY` | Optional publishable key for future client-side Stripe Elements integration |
 | `STRIPE_CURRENCY` | Use `bdt` only when your Stripe account supports BDT; do not silently convert BDT |
-| `DEFAULT_SHOP_SEARCH_RADIUS_KM`, `MAX_SHOP_SEARCH_RADIUS_KM` | Shop discovery radius limits |
 | `DELIVERY_TARGET_MINUTES`, `DELIVERY_AVERAGE_SPEED_KMH`, `DELIVERY_ROUTE_DISTANCE_FACTOR` | Delivery eligibility estimate; target defaults to and cannot exceed 30 minutes |
 | `DEFAULT_SHOP_PREPARATION_MINUTES`, `DELIVERY_PREPARATION_BUFFER_MINUTES` | Preparation-time estimate |
 | `DELIVERY_BASE_FEE`, `DELIVERY_FEE_PER_KM` | Checkout delivery pricing |
@@ -46,10 +45,11 @@ Public manager registration creates a pending manager application and does not i
 
 ## API areas
 
-- `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PATCH /api/auth/me`
+- `POST /api/auth/register` accepts an optional unique username and one-time profile picture (PNG, JPEG, or WebP up to 512 KB); `GET /api/auth/profiles/:username` exposes only the name, username, and picture.
+- `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PATCH /api/auth/me` (private profile fields include phone and address)
 - `POST /api/auth/google` verifies a Google ID credential and signs in or creates a customer account
 - `GET /api/shops/nearby`, `GET /api/shops/:shopId`; shop creation and management endpoints require appropriate roles.
-- `GET /api/shops/mine` returns the authenticated manager's shops; `GET /api/shops/admin` is admin-only. Shop discovery is bounded by the configured radius and returns alternatives when none meet the delivery target.
+- `GET /api/shops/mine` returns the authenticated manager's shops; `GET /api/shops/admin` is admin-only. Shop discovery returns open shops regardless of distance; delivery-time estimates remain informational.
 - Categories: `GET /api/categories` (optionally filtered by `shopId`); category creation, updates, and deactivation are admin-only.
 - `GET /api/products/search`, `GET /api/products`, `GET /api/products/:productId`; management routes are under `/api/products/shop/:shopId` and `/api/products/manage/shop/:shopId`.
 - Customer addresses: `/api/addresses`. Customer cart: `/api/cart`.

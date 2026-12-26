@@ -9,18 +9,22 @@ import {
   getCustomers,
   getManagers,
   getProfile,
+  getPublicProfile,
   login,
   logout,
   register,
   googleLogin,
   updateProfile,
   type AuthResult,
+  type PublicProfile,
   type PublicUser,
+  type UserProfile,
 } from "./auth.service.js";
 import {
   loginSchema,
   registerSchema,
   googleLoginSchema,
+  publicProfileParamsSchema,
   updateProfileSchema,
 } from "./auth.validation.js";
 
@@ -65,9 +69,20 @@ export const logoutController: RequestHandler = async (req, res) => {
 export const getCurrentUserController: RequestHandler = async (req, res) => {
   const user = authenticatedUser(req);
   const profile = await getProfile(user._id);
-  const response: ApiResponse<PublicUser> = {
+  const response: ApiResponse<UserProfile> = {
     status: "success",
     message: "Profile loaded",
+    data: profile,
+  };
+  res.status(HTTP_STATUS.OK).json(response);
+};
+
+export const getPublicProfileController: RequestHandler = async (req, res) => {
+  const { username } = publicProfileParamsSchema.parse(req.params);
+  const profile = await getPublicProfile(username);
+  const response: ApiResponse<PublicProfile> = {
+    status: "success",
+    message: "Public profile loaded",
     data: profile,
   };
   res.status(HTTP_STATUS.OK).json(response);
@@ -77,7 +92,7 @@ export const updateCurrentUserController: RequestHandler = async (req, res) => {
   const user = authenticatedUser(req);
   const input = updateProfileSchema.parse(req.body);
   const profile = await updateProfile(user._id, input);
-  const response: ApiResponse<PublicUser> = {
+  const response: ApiResponse<UserProfile> = {
     status: "success",
     message: "Profile updated",
     data: profile,

@@ -56,9 +56,21 @@ const verifyGoogleCredential = async (credential: string): Promise<GoogleTokenPa
 export interface PublicUser {
   id: string;
   name: string;
+  username: string;
   email: string;
   role: UserRole;
   accountStatus: UserStatus;
+}
+
+export interface UserProfile extends PublicUser {
+  phoneNumber: string;
+  address: string;
+}
+
+export interface PublicProfile {
+  name: string;
+  username: string;
+  profilePicture?: string;
 }
 
 export interface AuthResult {
@@ -71,10 +83,27 @@ const dummyPasswordHash = bcrypt.hash("invalid-login-placeholder", BCRYPT_ROUNDS
 const toPublicUser = (user: HydratedDocument<IUser>): PublicUser => ({
   id: user._id.toString(),
   name: user.name,
+  username: user.username,
   email: user.email,
   role: user.role,
   accountStatus: user.accountStatus,
 });
+
+const isUsernameDuplicate = (error: unknown): boolean => {
+  if (
+    typeof error !== "object" ||
+    error === null ||
+    !("keyPattern" in error) ||
+    typeof error.keyPattern !== "object" ||
+    error.keyPattern === null
+  ) {
+    return false;
+  }
+  return "username" in error.keyPattern;
+};
+
+const usernameConflict = (): AppError =>
+  new AppError("That username is already in use", HTTP_STATUS.CONFLICT);
 
 const issueAccessToken = (user: Pick<IUser, "tokenVersion"> & { _id: Types.ObjectId }): string =>
   jwt.sign({ tokenVersion: user.tokenVersion }, env.JWT_SECRET, {
@@ -88,14 +117,24 @@ const issueAccessToken = (user: Pick<IUser, "tokenVersion"> & { _id: Types.Objec
 export const register = async (input: RegisterInput): Promise<AuthResult> => {
   const isManagerApplication = input.role === "manager";
   const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
-  const user = await User.create({
-    name: input.name,
-    email: input.email,
-    passwordHash,
-    authProvider: "local",
-    role: input.role,
-    accountStatus: isManagerApplication ? "pending_verification" : "active",
-  });
+  let user: HydratedDocument<IUser>;
+  try {
+    user = await User.create({
+      name: input.name,
+      ...(input.username !== undefined ? { username: input.username } : {}),
+      ...(input.profilePicture !== undefined
+        ? { profilePicture: input.profilePicture }
+        : {}),
+      email: input.email,
+      passwordHash,
+      authProvider: "local",
+      role: input.role,
+      accountStatus: isManagerApplication ? "pending_verification" : "active",
+    });
+  } catch (error) {
+    if (isUsernameDuplicate(error)) throw usernameConflict();
+    throw error;
+  }
 
   return {
     user: toPublicUser(user),
@@ -155,26 +194,54 @@ export const googleLogin = async (credential: string): Promise<AuthResult> => {
   return { user: toPublicUser(user), accessToken: issueAccessToken(user) };
 };
 
-export const getProfile = async (userId: Types.ObjectId): Promise<PublicUser> => {
+export const getProfile = async (userId: Types.ObjectId): Promise<UserProfile> => {
   const user = await User.findById(userId);
   if (!user) {
     throw new AppError("User not found", HTTP_STATUS.NOT_FOUND);
   }
-  return toPublicUser(user);
+  return {
+    ...toPublicUser(user),
+    phoneNumber: user.phoneNumber ?? "",
+    address: user.address ?? "",
+  };
+};
+
+export const getPublicProfile = async (username: string): Promise<PublicProfile> => {
+  const user = await User.findOne({ username }).select("+profilePicture");
+  if (!user) {
+    throw new AppError("Public profile not found", HTTP_STATUS.NOT_FOUND);
+  }
+  return {
+    name: user.name,
+    username: user.username,
+    ...(user.profilePicture !== undefined
+      ? { profilePicture: user.profilePicture }
+      : {}),
+  };
 };
 
 export const updateProfile = async (
   userId: Types.ObjectId,
   input: UpdateProfileInput,
-): Promise<PublicUser> => {
-  const user = await User.findByIdAndUpdate(userId, input, {
-    new: true,
-    runValidators: true,
-  });
+): Promise<UserProfile> => {
+  let user: HydratedDocument<IUser> | null;
+  try {
+    user = await User.findByIdAndUpdate(userId, input, {
+      new: true,
+      runValidators: true,
+    });
+  } catch (error) {
+    if (isUsernameDuplicate(error)) throw usernameConflict();
+    throw error;
+  }
   if (!user) {
     throw new AppError("User not found", HTTP_STATUS.NOT_FOUND);
   }
-  return toPublicUser(user);
+  return {
+    ...toPublicUser(user),
+    phoneNumber: user.phoneNumber ?? "",
+    address: user.address ?? "",
+  };
 };
 
 export const logout = async (

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { env } from "../../config/env.js";
 
 const coordinateSchema = z
   .object({
@@ -98,10 +97,6 @@ export const nearbyShopsSchema = z
   .object({
     latitude: queryLatitudeSchema,
     longitude: queryLongitudeSchema,
-    radiusKm: z.coerce
-      .number()
-      .positive()
-      .default(env.DEFAULT_SHOP_SEARCH_RADIUS_KM),
     categoryId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
     availability: z
       .enum(["open", "closed", "temporarily_unavailable"])

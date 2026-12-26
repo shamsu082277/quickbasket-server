@@ -3,6 +3,7 @@ import { authenticate } from "../../middlewares/authenticate.js";
 import { requireAdmin } from "../../middlewares/authorize.js";
 import {
   getCurrentUserController,
+  getPublicProfileController,
   getCustomersController,
   getManagersController,
   loginController,
@@ -18,6 +19,7 @@ const authRouter = Router();
 authRouter.post("/register", registerController);
 authRouter.post("/login", loginController);
 authRouter.post("/google", googleLoginController);
+authRouter.get("/profiles/:username", getPublicProfileController);
 authRouter.post("/logout", authenticate, logoutController);
 authRouter.get("/me", authenticate, getCurrentUserController);
 authRouter.patch("/me", authenticate, updateCurrentUserController);

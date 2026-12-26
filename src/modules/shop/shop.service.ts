@@ -213,7 +213,6 @@ export const discoverShops = async (
           coordinates: [input.longitude, input.latitude],
         },
         distanceField: "distanceMeters",
-        maxDistance: input.radiusKm * 1000,
         spherical: true,
       },
     },
@@ -265,7 +264,6 @@ export const discoverShops = async (
       : [];
 
   return {
-    searchRadiusKm: input.radiusKm,
     requestedAvailability: input.availability,
     shops,
     eligibleShops,

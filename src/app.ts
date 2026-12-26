@@ -29,6 +29,7 @@ app.post(
   express.raw({ type: "application/json", limit: "1mb" }),
   stripeWebhookController,
 );
+app.post("/api/auth/register", express.json({ limit: "1mb" }));
 app.use(express.json());
 
 app.use("/api/health", healthRouter);

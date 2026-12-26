@@ -48,7 +48,6 @@ export interface ShopDiscoveryItem extends ShopResponse {
 }
 
 export interface ShopDiscoveryResponse {
-  searchRadiusKm: number;
   requestedAvailability: ShopAvailability;
   shops: ShopDiscoveryItem[];
   eligibleShops: ShopDiscoveryItem[];

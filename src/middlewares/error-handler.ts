@@ -12,9 +12,16 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _ne
     error !== null &&
     "code" in error &&
     error.code === 11000;
+  const isPayloadTooLarge =
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    error.status === HTTP_STATUS.PAYLOAD_TOO_LARGE;
   let statusCode: number = HTTP_STATUS.INTERNAL_SERVER_ERROR;
   if (error instanceof AppError) {
     statusCode = error.statusCode;
+  } else if (isPayloadTooLarge) {
+    statusCode = HTTP_STATUS.PAYLOAD_TOO_LARGE;
   } else if (isDuplicateKey) {
     statusCode = HTTP_STATUS.CONFLICT;
   } else if (
@@ -24,15 +31,18 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _ne
   ) {
     statusCode = HTTP_STATUS.BAD_REQUEST;
   }
-  const message = error instanceof ZodError
-    ? error.issues.map((issue) => issue.message).join("; ")
-    : isDuplicateKey
-      ? "A record with these details already exists"
-      : error instanceof Error && statusCode < HTTP_STATUS.INTERNAL_SERVER_ERROR
-        ? error.message
-        : statusCode === HTTP_STATUS.INTERNAL_SERVER_ERROR
-          ? "Internal server error"
-          : "Request failed";
+  const message =
+    error instanceof ZodError
+      ? error.issues.map((issue) => issue.message).join("; ")
+      : isPayloadTooLarge
+        ? "Request payload is too large"
+        : isDuplicateKey
+          ? "A record with these details already exists"
+          : error instanceof Error && statusCode < HTTP_STATUS.INTERNAL_SERVER_ERROR
+            ? error.message
+            : statusCode === HTTP_STATUS.INTERNAL_SERVER_ERROR
+              ? "Internal server error"
+              : "Request failed";
 
   if (statusCode >= HTTP_STATUS.INTERNAL_SERVER_ERROR) {
     console.error(error);

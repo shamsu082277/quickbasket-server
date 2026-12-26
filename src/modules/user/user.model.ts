@@ -4,6 +4,18 @@ import type { IUser } from "./user.interface.js";
 const userSchema = new Schema<IUser>(
   {
     name: { type: String, required: true, trim: true, minlength: 2, maxlength: 100 },
+    username: {
+      type: String,
+      required: true,
+      default: function () {
+        return defaultUsernameForId(this._id.toString());
+      },
+      lowercase: true,
+      trim: true,
+      minlength: 3,
+      maxlength: 30,
+      match: /^[a-z0-9](?:[a-z0-9_-]{1,28}[a-z0-9])$/,
+    },
     email: {
       type: String,
       required: true,
@@ -12,6 +24,9 @@ const userSchema = new Schema<IUser>(
       maxlength: 254,
       match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
     },
+    phoneNumber: { type: String, trim: true, maxlength: 32 },
+    address: { type: String, trim: true, maxlength: 500 },
+    profilePicture: { type: String, select: false, maxlength: 700_000 },
     passwordHash: { type: String, select: false, minlength: 8 },
     authProvider: {
       type: String,
@@ -49,8 +64,18 @@ userSchema.pre("validate", function () {
 
 userSchema.index({ email: 1 }, { unique: true });
 userSchema.index(
+  { username: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { username: { $type: "string" } },
+  },
+);
+userSchema.index(
   { authProvider: 1, authProviderId: 1 },
   { unique: true, partialFilterExpression: { authProviderId: { $exists: true } } },
 );
+
+export const defaultUsernameForId = (id: string): string =>
+  `user-${id.toLowerCase()}`;
 
 export const User = model<IUser>("User", userSchema);

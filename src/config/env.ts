@@ -20,8 +20,6 @@ const envSchema = z
     MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
     JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
     JWT_EXPIRES_IN_SECONDS: z.coerce.number().int().positive().default(900),
-    DEFAULT_SHOP_SEARCH_RADIUS_KM: z.coerce.number().positive().default(10),
-    MAX_SHOP_SEARCH_RADIUS_KM: z.coerce.number().positive().default(50),
     DELIVERY_TARGET_MINUTES: z.coerce.number().int().positive().max(30).default(30),
     DELIVERY_AVERAGE_SPEED_KMH: z.coerce.number().positive().default(15),
     DELIVERY_ROUTE_DISTANCE_FACTOR: z.coerce.number().min(1).default(1.4),
@@ -43,13 +41,6 @@ const envSchema = z
     STRIPE_PUBLISHABLE_KEY: optionalNonEmptyString,
     STRIPE_WEBHOOK_SECRET: optionalNonEmptyString,
     STRIPE_CURRENCY: z.string().regex(/^[a-z]{3}$/).default("usd"),
-  })
-  .refine(
-    (settings) =>
-      settings.DEFAULT_SHOP_SEARCH_RADIUS_KM <= settings.MAX_SHOP_SEARCH_RADIUS_KM,
-    {
-      message: "DEFAULT_SHOP_SEARCH_RADIUS_KM cannot exceed MAX_SHOP_SEARCH_RADIUS_KM",
-    },
-  );
+  });
 
 export const env = envSchema.parse(process.env);
